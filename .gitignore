@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.panel/
+.panel-sdk/
+release/
+release-assets/
+*.pteroext
+.DS_Store

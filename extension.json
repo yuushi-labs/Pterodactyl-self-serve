@@ -1,0 +1,44 @@
+{
+    "$schema": "https://raw.githubusercontent.com/pterodactyl/panel/v2.0.0/packages/sdk/manifest.schema.json",
+    "id": "self-serve",
+    "name": "セルフサービスサーバー作成",
+    "version": "1.0.0",
+    "description": "管理者が登録したプランを選んで、ユーザーが自分でサーバーを作成・削除できるセルフサービス拡張です。",
+    "author": "yuushi-labs",
+    "icon": "server-cog",
+    "provider": "YuushiLabs\\SelfServe\\SelfServeServiceProvider",
+    "autoload": {
+        "YuushiLabs\\SelfServe\\": "src/"
+    },
+    "requires": {
+        "panel": "^2.0.0",
+        "sdk": ">=2.0.0 <3.0",
+        "php": "^8.3"
+    },
+    "ui": {
+        "entry": "dist/client.js",
+        "mode": "native",
+        "screens": [
+            {
+                "id": "self-serve",
+                "area": "account",
+                "path": "self-serve",
+                "nav": {
+                    "label": "サーバー作成",
+                    "icon": "server",
+                    "order": 40
+                }
+            },
+            {
+                "id": "admin-self-serve",
+                "area": "admin",
+                "path": "self-serve",
+                "nav": {
+                    "label": "セルフサービス",
+                    "icon": "server-cog",
+                    "order": 85
+                }
+            }
+        ]
+    }
+}

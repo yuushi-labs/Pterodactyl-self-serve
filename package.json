@@ -1,0 +1,23 @@
+{
+    "name": "pterodactyl-self-serve",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=22.12"
+    },
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite build --watch",
+        "typecheck": "tsc --noEmit",
+        "test": "node --test test/*.test.ts",
+        "check": "npm run test && npm run typecheck && npm run build",
+        "pack": "node scripts/pack-pteroext.mjs"
+    },
+    "devDependencies": {
+        "@pterodactyl/sdk": "2.0.0",
+        "@types/react": "^19.3.4",
+        "typescript": "^5.9.3",
+        "vite": "^6.4.6"
+    }
+}

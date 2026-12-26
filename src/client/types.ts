@@ -1,0 +1,160 @@
+export interface ClientPlan {
+    id: number;
+    name: string;
+    description: string | null;
+    memory: number;
+    disk: number;
+    cpu: number;
+    swap: number;
+    io: number;
+    egg_name: string | null;
+}
+
+export interface Usage {
+    servers: number;
+    memory: number;
+    disk: number;
+    cpu: number;
+}
+
+export interface EffectiveLimits {
+    max_servers: number;
+    max_memory: number;
+    max_disk: number;
+    max_cpu: number;
+    overridden?: boolean;
+}
+
+export interface OwnedServer {
+    uuid: string | null;
+    name: string | null;
+    status: string | null;
+    plan_id: number | null;
+    plan_name: string | null;
+    memory: number;
+    disk: number;
+    cpu: number;
+    node_name: string | null;
+    allocation: string | null;
+    created_at: string | null;
+}
+
+export interface ClientOverview {
+    usage: Usage;
+    limits: EffectiveLimits;
+    plans: ClientPlan[];
+    servers: OwnedServer[];
+}
+
+export interface PlacementPreview {
+    available: boolean;
+    plan: ClientPlan | null;
+    node: {
+        id: number;
+        name: string;
+        free_memory_after: number;
+        free_disk_after: number;
+        free_ports: number;
+    } | null;
+    message: string | null;
+}
+
+export interface EggVariableInfo {
+    name: string;
+    env_variable: string;
+    default_value: string;
+    rules: string | null;
+    description: string | null;
+    user_editable: boolean;
+    user_viewable: boolean;
+}
+
+export interface EggInfo {
+    id: number;
+    name: string;
+    description: string | null;
+    startup: string | null;
+    docker_image: string | null;
+    variables: EggVariableInfo[];
+}
+
+export interface AdminPlan extends ClientPlan {
+    egg_id: number;
+    environment: Record<string, string>;
+    enabled: boolean;
+    sort_order: number;
+}
+
+export interface AdminSettings {
+    default_max_servers: number;
+    default_max_memory: number;
+    default_max_disk: number;
+    default_max_cpu: number;
+}
+
+export interface LimitOverride {
+    max_servers: number | null;
+    max_memory: number | null;
+    max_disk: number | null;
+    max_cpu: number | null;
+}
+
+export interface AdminUserRow {
+    id: number;
+    uuid: string;
+    username: string;
+    email: string;
+    name: string;
+    root_admin: boolean;
+    usage: Usage;
+    override: LimitOverride;
+    limits: {
+        max_servers: number;
+        max_memory: number;
+        max_disk: number;
+        max_cpu: number;
+    };
+    overridden: boolean;
+}
+
+export interface AdminUsersResponse {
+    users: AdminUserRow[];
+    total: number;
+    limit: number;
+    defaults: AdminSettings;
+}
+
+export interface AdminNodeRow {
+    id: number;
+    name: string;
+    fqdn: string;
+    public: boolean;
+    maintenance: boolean;
+    memory: number;
+    disk: number;
+    memory_overallocate: number;
+    disk_overallocate: number;
+    capacity_memory: number;
+    capacity_disk: number;
+    used_memory: number;
+    used_disk: number;
+    free_memory: number;
+    free_disk: number;
+    total_allocations: number;
+    free_allocations: number;
+    enabled: boolean;
+}
+
+export interface PlanInput {
+    name: string;
+    egg_id: number;
+    description: string | null;
+    memory: number;
+    disk: number;
+    cpu: number;
+    swap: number;
+    io: number;
+    environment: Record<string, string>;
+    enabled: boolean;
+    sort_order: number;
+}

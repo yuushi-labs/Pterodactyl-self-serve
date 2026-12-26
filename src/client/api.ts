@@ -1,0 +1,110 @@
+import { http } from '@pterodactyl/sdk';
+import type {
+    AdminNodeRow,
+    AdminPlan,
+    AdminSettings,
+    AdminUsersResponse,
+    ClientOverview,
+    EggInfo,
+    LimitOverride,
+    PlacementPreview,
+    PlanInput,
+} from './types';
+
+const CLIENT_BASE = '/api/client/extensions/self-serve';
+const ADMIN_BASE = '/api/admin/extensions/self-serve';
+
+// ---------------------------------------------------------------------------
+// User (account) endpoints
+// ---------------------------------------------------------------------------
+
+export async function fetchOverview(): Promise<ClientOverview> {
+    const response = await http.get<ClientOverview>(`${CLIENT_BASE}/overview`);
+    return response.data;
+}
+
+export async function fetchPlacementPreview(planId: number, signal?: AbortSignal): Promise<PlacementPreview> {
+    const response = await http.get<PlacementPreview>(`${CLIENT_BASE}/preview`, {
+        params: { plan_id: planId },
+        signal,
+    });
+    return response.data;
+}
+
+export async function createSelfServeServer(input: { name: string; plan_id: number }): Promise<{ server: unknown }> {
+    const response = await http.post<{ server: unknown }>(`${CLIENT_BASE}/servers`, input);
+    return response.data;
+}
+
+export async function deleteSelfServeServer(uuid: string, confirmName: string): Promise<void> {
+    await http.delete(`${CLIENT_BASE}/servers/${encodeURIComponent(uuid)}`, {
+        data: { confirm: true, confirm_name: confirmName },
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Admin endpoints
+// ---------------------------------------------------------------------------
+
+export async function fetchEggs(): Promise<EggInfo[]> {
+    const response = await http.get<{ eggs: EggInfo[] }>(`${ADMIN_BASE}/eggs`);
+    return response.data.eggs;
+}
+
+export async function fetchPlans(): Promise<AdminPlan[]> {
+    const response = await http.get<{ plans: AdminPlan[] }>(`${ADMIN_BASE}/plans`);
+    return response.data.plans;
+}
+
+export async function createPlan(input: PlanInput): Promise<AdminPlan> {
+    const response = await http.post<{ plan: AdminPlan }>(`${ADMIN_BASE}/plans`, input);
+    return response.data.plan;
+}
+
+export async function updatePlan(planId: number, input: PlanInput): Promise<AdminPlan> {
+    const response = await http.patch<{ plan: AdminPlan }>(`${ADMIN_BASE}/plans/${planId}`, input);
+    return response.data.plan;
+}
+
+export async function togglePlan(planId: number): Promise<AdminPlan> {
+    const response = await http.post<{ plan: AdminPlan }>(`${ADMIN_BASE}/plans/${planId}/toggle`);
+    return response.data.plan;
+}
+
+export async function deletePlan(planId: number): Promise<void> {
+    await http.delete(`${ADMIN_BASE}/plans/${planId}`);
+}
+
+export async function fetchSettings(): Promise<AdminSettings> {
+    const response = await http.get<{ settings: AdminSettings }>(`${ADMIN_BASE}/settings`);
+    return response.data.settings;
+}
+
+export async function updateSettings(input: AdminSettings): Promise<AdminSettings> {
+    const response = await http.patch<{ settings: AdminSettings }>(`${ADMIN_BASE}/settings`, input);
+    return response.data.settings;
+}
+
+export async function fetchAdminUsers(search: string): Promise<AdminUsersResponse> {
+    const response = await http.get<AdminUsersResponse>(`${ADMIN_BASE}/users`, {
+        params: search.trim() === '' ? {} : { search: search.trim() },
+    });
+    return response.data;
+}
+
+export async function updateUserLimits(userUuid: string, override: LimitOverride): Promise<void> {
+    await http.patch(`${ADMIN_BASE}/users/${encodeURIComponent(userUuid)}/limits`, override);
+}
+
+export async function resetUserLimits(userUuid: string): Promise<void> {
+    await http.delete(`${ADMIN_BASE}/users/${encodeURIComponent(userUuid)}/limits`);
+}
+
+export async function fetchAdminNodes(): Promise<AdminNodeRow[]> {
+    const response = await http.get<{ nodes: AdminNodeRow[] }>(`${ADMIN_BASE}/nodes`);
+    return response.data.nodes;
+}
+
+export async function setNodeEnabled(nodeId: number, enabled: boolean): Promise<void> {
+    await http.put(`${ADMIN_BASE}/nodes/${nodeId}`, { enabled });
+}
