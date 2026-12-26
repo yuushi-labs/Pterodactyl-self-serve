@@ -48,14 +48,17 @@ final class Payloads
 
     /**
      * A server the user owns that has a self_serve_servers tracking row (created through
-     * the self-serve screen), including the plan it was created from.
+     * the self-serve screen), including the plan it was created from. When the tracked
+     * plan was deleted ($fallbackPlan is given), the plan matched by the server's egg is
+     * shown instead; if neither resolves, plan_name is null and the UI shows 不明.
      *
      * @return array<string, mixed>
      */
-    public static function ownedServer(SelfServeServer $tracked, ?Server $server = null): array
+    public static function ownedServer(SelfServeServer $tracked, ?Server $server = null, ?SelfServePlan $fallbackPlan = null): array
     {
         $server ??= $tracked->server;
         $allocation = $server?->allocation;
+        $plan = $tracked->plan ?? $fallbackPlan;
 
         return [
             'source' => 'self_serve',
@@ -63,7 +66,7 @@ final class Payloads
             'name' => $server?->name,
             'status' => $server?->status,
             'plan_id' => $tracked->plan_id,
-            'plan_name' => $tracked->plan?->name,
+            'plan_name' => $plan?->name,
             'memory' => $server?->memory ?? 0,
             'disk' => $server?->disk ?? 0,
             'cpu' => $server?->cpu ?? 0,
@@ -76,11 +79,13 @@ final class Payloads
     /**
      * A server the user owns that has no self_serve_servers tracking row (created from the
      * Panel admin area or assigned by an admin). It still counts toward the user's server
-     * limit, so it is listed and deletable just like a self-serve server.
+     * limit, so it is listed and deletable just like a self-serve server. When its egg_id
+     * matches a plan, $matchedPlan supplies that plan's name; otherwise plan_name is null
+     * and the UI shows 不明.
      *
      * @return array<string, mixed>
      */
-    public static function panelServer(Server $server): array
+    public static function panelServer(Server $server, ?SelfServePlan $matchedPlan = null): array
     {
         $allocation = $server->allocation;
 
@@ -90,7 +95,7 @@ final class Payloads
             'name' => $server->name,
             'status' => $server->status,
             'plan_id' => null,
-            'plan_name' => null,
+            'plan_name' => $matchedPlan?->name,
             'memory' => $server->memory ?? 0,
             'disk' => $server->disk ?? 0,
             'cpu' => $server->cpu ?? 0,

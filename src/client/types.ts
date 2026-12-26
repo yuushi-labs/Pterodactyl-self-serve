@@ -21,7 +21,11 @@ export interface EffectiveLimits {
 }
 
 export interface OwnedServer {
-    /** 'self_serve' when a self_serve_servers tracking row exists, otherwise 'panel'. */
+    /**
+     * 'self_serve' when a self_serve_servers tracking row exists, otherwise 'panel'.
+     * plan_name is the tracked plan's name, or the name of a plan whose egg_id matches the
+     * server's egg_id (enabled plans first); null when neither resolves, shown as 不明.
+     */
     source: 'self_serve' | 'panel';
     uuid: string | null;
     name: string | null;

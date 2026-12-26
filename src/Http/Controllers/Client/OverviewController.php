@@ -59,13 +59,29 @@ final class OverviewController
             ->get()
             ->keyBy('server_id');
 
-        $servers = $owned
-            ->map(static function (Server $server) use ($trackedByServerId): array {
-                $tracked = $trackedByServerId->get($server->id);
+        // Egg-based plan-name fallback for servers whose tracking row is missing or whose
+        // tracked plan was deleted: a server whose egg_id matches a plan shows that plan's
+        // name. Enabled (public) plans take priority; otherwise the first plan with the
+        // same egg_id is used (sort_order, name, id). When nothing matches, plan_name is
+        // null and the UI shows 不明.
+        $plansByEgg = SelfServePlan::query()
+            ->orderByDesc('enabled')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('egg_id');
 
-                return $tracked instanceof SelfServeServer
-                    ? Payloads::ownedServer($tracked, $server)
-                    : Payloads::panelServer($server);
+        $servers = $owned
+            ->map(static function (Server $server) use ($trackedByServerId, $plansByEgg): array {
+                $tracked = $trackedByServerId->get($server->id);
+                $eggPlan = $plansByEgg->get($server->egg_id)?->first();
+
+                if ($tracked instanceof SelfServeServer) {
+                    return Payloads::ownedServer($tracked, $server, $tracked->plan ?? $eggPlan);
+                }
+
+                return Payloads::panelServer($server, $eggPlan);
             })
             ->values()
             ->all();

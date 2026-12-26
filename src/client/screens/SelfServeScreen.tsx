@@ -70,11 +70,11 @@ export default function SelfServeScreen() {
                 id: 'plan',
                 label: 'プラン',
                 cell: (server) =>
-                    server.source === 'self_serve' ? (
-                        (server.plan_name ?? '削除済み')
+                    server.plan_name !== null && server.plan_name !== '' ? (
+                        server.plan_name
                     ) : (
                         <Badge tone="neutral" variant="soft">
-                            管理画面作成
+                            不明
                         </Badge>
                     ),
             },
@@ -175,7 +175,7 @@ export default function SelfServeScreen() {
                             }
                         />
                         <p className="ss-muted ss-small ss-mt">
-                            使用枠の台数（{overview.usage.servers} 台）は、この一覧の件数と同じです。管理画面で作成されたサーバーも削除できます。
+                            使用枠の台数（{overview.usage.servers} 台）は、この一覧の件数と同じです。管理画面で作成されたサーバーも削除できます。プラン名が分からないサーバーは「不明」と表示します。
                         </p>
                     </Card>
 
