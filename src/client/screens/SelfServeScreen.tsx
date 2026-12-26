@@ -109,7 +109,7 @@ export default function SelfServeScreen() {
         if (!overview || !selectedPlan) {
             return null;
         }
-        return canCreateWithPlan(overview.limits, overview.usage, selectedPlan);
+        return canCreateWithPlan(overview.limits, overview.usage);
     }, [overview, selectedPlan]);
 
     const handleCreate = async (event: FormEvent<HTMLFormElement>) => {

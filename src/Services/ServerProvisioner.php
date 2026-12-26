@@ -80,7 +80,7 @@ final class ServerProvisioner
 
             $usage = $this->usage->forUser($lockedUser);
             $limits = $this->limits->effectiveFor($lockedUser);
-            $reasons = $this->limits->exceededReasons($limits, $usage, $plan);
+            $reasons = $this->limits->exceededReasons($limits, $usage);
             if ($reasons !== []) {
                 throw new SelfServeException(implode(' ', $reasons), 422);
             }

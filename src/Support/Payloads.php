@@ -69,15 +69,12 @@ final class Payloads
     }
 
     /**
-     * @return array{default_max_servers: int, default_max_memory: int, default_max_disk: int, default_max_cpu: int}
+     * @return array{default_max_servers: int}
      */
     public static function settings(SelfServeSetting $settings): array
     {
         return [
             'default_max_servers' => $settings->default_max_servers,
-            'default_max_memory' => $settings->default_max_memory,
-            'default_max_disk' => $settings->default_max_disk,
-            'default_max_cpu' => $settings->default_max_cpu,
         ];
     }
 }

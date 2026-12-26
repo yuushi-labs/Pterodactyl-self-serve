@@ -23,13 +23,12 @@ import {
     updateSettings,
     updateUserLimits,
 } from '../../api';
-import { formatMegabytes } from '../../lib/format';
 import { parseNonNegativeInteger } from '../../lib/validation';
 import type { AdminSettings, AdminUserRow, AdminUsersResponse, LimitOverride } from '../../types';
 import { TextField } from '../Fields';
 
-function formatLimit(value: number, format: (value: number) => string): string {
-    return value <= 0 ? '無制限' : format(value);
+function formatLimit(value: number): string {
+    return value <= 0 ? '無制限' : `${value} 台`;
 }
 
 export default function UsersTab() {
@@ -43,9 +42,6 @@ export default function UsersTab() {
     const [settings, setSettings] = useState<AdminSettings | null>(null);
     const [settingsError, setSettingsError] = useState<string | null>(null);
     const [defaultServers, setDefaultServers] = useState('');
-    const [defaultMemory, setDefaultMemory] = useState('');
-    const [defaultDisk, setDefaultDisk] = useState('');
-    const [defaultCpu, setDefaultCpu] = useState('');
     const [defaultsError, setDefaultsError] = useState<string | null>(null);
     const [savingDefaults, setSavingDefaults] = useState(false);
 
@@ -83,9 +79,6 @@ export default function UsersTab() {
             return;
         }
         setDefaultServers(String(settings.default_max_servers));
-        setDefaultMemory(String(settings.default_max_memory));
-        setDefaultDisk(String(settings.default_max_disk));
-        setDefaultCpu(String(settings.default_max_cpu));
     }, [settings]);
 
     const handleSearch = (event: FormEvent<HTMLFormElement>) => {
@@ -95,44 +88,19 @@ export default function UsersTab() {
 
     const handleSaveDefaults = async () => {
         setDefaultsError(null);
-        const errors: string[] = [];
-        const parse = (label: string, raw: string, max: number): number | null => {
-            const result = parseNonNegativeInteger(raw, { allowEmpty: false });
-            if (result.error !== null) {
-                errors.push(`${label}: ${result.error}`);
-                return null;
-            }
-            if (result.value === null || result.value > max) {
-                errors.push(`${label}: 0〜${max} の整数で入力してください。`);
-                return null;
-            }
-            return result.value;
-        };
-
-        const servers = parse('サーバー台数', defaultServers, 1000000);
-        const memory = parse('メモリ (MB)', defaultMemory, 104857600);
-        const disk = parse('ディスク (MB)', defaultDisk, 1048576000);
-        const cpu = parse('CPU (%)', defaultCpu, 100000000);
-
-        if (
-            errors.length > 0 ||
-            servers === null ||
-            memory === null ||
-            disk === null ||
-            cpu === null
-        ) {
-            setDefaultsError(errors.join(' / '));
+        const result = parseNonNegativeInteger(defaultServers, { allowEmpty: false });
+        if (result.error !== null) {
+            setDefaultsError(`サーバー台数: ${result.error}`);
+            return;
+        }
+        if (result.value === null || result.value > 1000000) {
+            setDefaultsError('サーバー台数: 0〜1000000 の整数で入力してください。');
             return;
         }
 
         setSavingDefaults(true);
         try {
-            const updated = await updateSettings({
-                default_max_servers: servers,
-                default_max_memory: memory,
-                default_max_disk: disk,
-                default_max_cpu: cpu,
-            });
+            const updated = await updateSettings({ default_max_servers: result.value });
             setSettings(updated);
             toast.success('デフォルト上限を保存しました。');
             await loadUsers(appliedSearch);
@@ -168,20 +136,9 @@ export default function UsersTab() {
                 id: 'usage',
                 label: '使用状況 / 上限',
                 cell: (user) => (
-                    <div className="ss-stack-sm ss-small">
-                        <span className="ss-numeric">
-                            台数 {user.usage.servers} / {formatLimit(user.limits.max_servers, (value) => `${value} 台`)}
-                        </span>
-                        <span className="ss-muted ss-numeric">
-                            メモリ {formatMegabytes(user.usage.memory)} / {formatLimit(user.limits.max_memory, formatMegabytes)}
-                        </span>
-                        <span className="ss-muted ss-numeric">
-                            ディスク {formatMegabytes(user.usage.disk)} / {formatLimit(user.limits.max_disk, formatMegabytes)}
-                        </span>
-                        <span className="ss-muted ss-numeric">
-                            CPU {user.usage.cpu}% / {formatLimit(user.limits.max_cpu, (value) => `${value}%`)}
-                        </span>
-                    </div>
+                    <span className="ss-numeric">
+                        {user.usage.servers} / {formatLimit(user.limits.max_servers)}
+                    </span>
                 ),
             },
             {
@@ -191,18 +148,14 @@ export default function UsersTab() {
                     if (!user.overridden) {
                         return <span className="ss-muted ss-small">デフォルト</span>;
                     }
-                    const row = user.override;
-                    const parts: string[] = [];
-                    if (row.max_servers !== null) parts.push(`台数 ${row.max_servers <= 0 ? '無制限' : `${row.max_servers} 台`}`);
-                    if (row.max_memory !== null) parts.push(`メモリ ${row.max_memory <= 0 ? '無制限' : formatMegabytes(row.max_memory)}`);
-                    if (row.max_disk !== null) parts.push(`ディスク ${row.max_disk <= 0 ? '無制限' : formatMegabytes(row.max_disk)}`);
-                    if (row.max_cpu !== null) parts.push(`CPU ${row.max_cpu <= 0 ? '無制限' : `${row.max_cpu}%`}`);
                     return (
                         <div className="ss-stack-sm">
                             <Badge tone="info" variant="soft">
                                 個別設定
                             </Badge>
-                            <span className="ss-muted ss-small">{parts.join(' / ')}</span>
+                            <span className="ss-muted ss-small">
+                                台数 {user.override.max_servers === null ? 'デフォルト' : formatLimit(user.override.max_servers)}
+                            </span>
                         </div>
                     );
                 },
@@ -263,40 +216,16 @@ export default function UsersTab() {
                     noValidate
                 >
                     <p className="ss-muted ss-small">
-                        個別上限が設定されていないユーザーに適用されます。0 は無制限です。ユーザーが所有するすべてのサーバー（管理者が割り当てたサーバーを含む）が使用枠に数えられます。
+                        個別上限が設定されていないユーザーに適用されます。上限はサーバー台数のみで、0 は無制限です。ユーザーが所有するすべてのサーバー（管理者が割り当てたサーバーを含む）が台数に数えられます。
                     </p>
                     <div className="ss-form-grid">
                         <TextField
                             id="ss-default-servers"
-                            label="サーバー台数"
+                            label="最大サーバー台数"
                             type="number"
                             min={0}
                             value={defaultServers}
                             onChange={setDefaultServers}
-                        />
-                        <TextField
-                            id="ss-default-memory"
-                            label="メモリ (MB)"
-                            type="number"
-                            min={0}
-                            value={defaultMemory}
-                            onChange={setDefaultMemory}
-                        />
-                        <TextField
-                            id="ss-default-disk"
-                            label="ディスク (MB)"
-                            type="number"
-                            min={0}
-                            value={defaultDisk}
-                            onChange={setDefaultDisk}
-                        />
-                        <TextField
-                            id="ss-default-cpu"
-                            label="CPU (%)"
-                            type="number"
-                            min={0}
-                            value={defaultCpu}
-                            onChange={setDefaultCpu}
                         />
                     </div>
                     {defaultsError && (
@@ -391,9 +320,6 @@ function UserLimitDialog({
     onSaved: () => void | Promise<void>;
 }) {
     const [servers, setServers] = useState('');
-    const [memory, setMemory] = useState('');
-    const [disk, setDisk] = useState('');
-    const [cpu, setCpu] = useState('');
     const [busy, setBusy] = useState(false);
     const [resetting, setResetting] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
@@ -403,9 +329,6 @@ function UserLimitDialog({
             return;
         }
         setServers(user.override.max_servers === null ? '' : String(user.override.max_servers));
-        setMemory(user.override.max_memory === null ? '' : String(user.override.max_memory));
-        setDisk(user.override.max_disk === null ? '' : String(user.override.max_disk));
-        setCpu(user.override.max_cpu === null ? '' : String(user.override.max_cpu));
         setFormError(null);
         setBusy(false);
         setResetting(false);
@@ -417,31 +340,17 @@ function UserLimitDialog({
         }
 
         setFormError(null);
-        const errors: string[] = [];
-        const parseNullable = (label: string, raw: string, max: number): number | null => {
-            const result = parseNonNegativeInteger(raw, { allowEmpty: true });
-            if (result.error !== null) {
-                errors.push(`${label}: ${result.error}`);
-                return null;
-            }
-            if (result.value !== null && result.value > max) {
-                errors.push(`${label}: 0〜${max} の整数で入力してください。`);
-                return null;
-            }
-            return result.value;
-        };
-
-        const override: LimitOverride = {
-            max_servers: parseNullable('サーバー台数', servers, 1000000),
-            max_memory: parseNullable('メモリ (MB)', memory, 104857600),
-            max_disk: parseNullable('ディスク (MB)', disk, 1048576000),
-            max_cpu: parseNullable('CPU (%)', cpu, 100000000),
-        };
-
-        if (errors.length > 0) {
-            setFormError(errors.join(' / '));
+        const result = parseNonNegativeInteger(servers, { allowEmpty: true });
+        if (result.error !== null) {
+            setFormError(`サーバー台数: ${result.error}`);
             return;
         }
+        if (result.value !== null && result.value > 1000000) {
+            setFormError('サーバー台数: 0〜1000000 の整数で入力してください。');
+            return;
+        }
+
+        const override: LimitOverride = { max_servers: result.value };
 
         setBusy(true);
         try {
@@ -475,7 +384,6 @@ function UserLimitDialog({
     };
 
     const pending = busy || resetting;
-    const defaultHint = (value: string) => `空欄ならデフォルト（${value}）`;
 
     return (
         <Dialog
@@ -487,74 +395,22 @@ function UserLimitDialog({
             }}
             preventExternalClose={pending}
             title={user ? `${user.username} の個別上限` : '個別上限'}
-            description="空欄にした項目は全体のデフォルト上限が使われます。0 は無制限です。"
+            description="空欄にした場合は全体のデフォルト上限が使われます。0 は無制限です。"
         >
             {user && (
                 <div className="ss-stack">
                     <div className="ss-form-grid">
                         <TextField
                             id="ss-user-max-servers"
-                            label="サーバー台数"
+                            label="最大サーバー台数"
                             type="number"
                             min={0}
                             value={servers}
                             onChange={setServers}
                             placeholder={defaults ? String(defaults.default_max_servers) : undefined}
-                            hint={defaultHint(
-                                defaults
-                                    ? defaults.default_max_servers <= 0
-                                        ? '無制限'
-                                        : `${defaults.default_max_servers} 台`
-                                    : '—',
-                            )}
-                        />
-                        <TextField
-                            id="ss-user-max-memory"
-                            label="メモリ (MB)"
-                            type="number"
-                            min={0}
-                            value={memory}
-                            onChange={setMemory}
-                            placeholder={defaults ? String(defaults.default_max_memory) : undefined}
-                            hint={defaultHint(
-                                defaults
-                                    ? defaults.default_max_memory <= 0
-                                        ? '無制限'
-                                        : formatMegabytes(defaults.default_max_memory)
-                                    : '—',
-                            )}
-                        />
-                        <TextField
-                            id="ss-user-max-disk"
-                            label="ディスク (MB)"
-                            type="number"
-                            min={0}
-                            value={disk}
-                            onChange={setDisk}
-                            placeholder={defaults ? String(defaults.default_max_disk) : undefined}
-                            hint={defaultHint(
-                                defaults
-                                    ? defaults.default_max_disk <= 0
-                                        ? '無制限'
-                                        : formatMegabytes(defaults.default_max_disk)
-                                    : '—',
-                            )}
-                        />
-                        <TextField
-                            id="ss-user-max-cpu"
-                            label="CPU (%)"
-                            type="number"
-                            min={0}
-                            value={cpu}
-                            onChange={setCpu}
-                            placeholder={defaults ? String(defaults.default_max_cpu) : undefined}
-                            hint={defaultHint(
-                                defaults
-                                    ? defaults.default_max_cpu <= 0
-                                        ? '無制限'
-                                        : `${defaults.default_max_cpu}%`
-                                    : '—',
-                            )}
+                            hint={`空欄ならデフォルト（${
+                                defaults ? formatLimit(defaults.default_max_servers) : '—'
+                            }）`}
                         />
                     </div>
                     {formError && (

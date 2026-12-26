@@ -14,9 +14,9 @@ use YuushiLabs\SelfServe\Models\SelfServeNode;
 /**
  * /api/admin/extensions/self-serve/nodes
  *
- *   GET /nodes          every node with free memory, free disk, free ports and its
- *                       self-serve placement enabled flag
- *   PUT /nodes/{node}   body { "enabled": true|false }
+ *   GET /nodes              every node with free memory, free disk, free ports and its
+ *                           self-serve placement enabled flag
+ *   PUT /nodes/{node:uuid}  body { "enabled": true|false }
  */
 final class NodeController extends AdminController
 {
@@ -54,6 +54,9 @@ final class NodeController extends AdminController
 
             return [
                 'id' => $node->id,
+                // Panel v2 binds Node route parameters by uuid (Pterodactyl\Models\Model
+                // has RouteKey('uuid')), so the screen sends this to PUT /nodes/{node:uuid}.
+                'uuid' => $node->uuid,
                 'name' => $node->name,
                 'fqdn' => $node->fqdn,
                 'public' => (bool) $node->public,

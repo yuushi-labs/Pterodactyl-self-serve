@@ -10,9 +10,13 @@ use YuushiLabs\SelfServe\Models\SelfServeSetting;
 use YuushiLabs\SelfServe\Support\Payloads;
 
 /**
- * /api/admin/extensions/self-serve/settings
+ * /api/admin/extensions/self-serve/default-limits
  *
- * GET and PATCH the global default limits. 0 means unlimited.
+ * GET and PATCH the global default limit. The only limit is the maximum number of
+ * servers (default_max_servers); 0 means unlimited.
+ *
+ * The path is /default-limits rather than /settings because the panel reserves
+ * /api/admin/extensions/<id>/settings for extension settings definitions.
  */
 final class SettingsController extends AdminController
 {
@@ -29,9 +33,6 @@ final class SettingsController extends AdminController
 
         $validated = $request->validate([
             'default_max_servers' => ['required', 'integer', 'min:0', 'max:1000000'],
-            'default_max_memory' => ['required', 'integer', 'min:0', 'max:104857600'],
-            'default_max_disk' => ['required', 'integer', 'min:0', 'max:1048576000'],
-            'default_max_cpu' => ['required', 'integer', 'min:0', 'max:100000000'],
         ]);
 
         $settings = SelfServeSetting::current();

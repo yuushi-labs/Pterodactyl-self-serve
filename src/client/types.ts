@@ -10,18 +10,13 @@ export interface ClientPlan {
     egg_name: string | null;
 }
 
+/** A user's server count. The only self-serve user limit is the number of servers. */
 export interface Usage {
     servers: number;
-    memory: number;
-    disk: number;
-    cpu: number;
 }
 
 export interface EffectiveLimits {
     max_servers: number;
-    max_memory: number;
-    max_disk: number;
-    max_cpu: number;
     overridden?: boolean;
 }
 
@@ -87,16 +82,10 @@ export interface AdminPlan extends ClientPlan {
 
 export interface AdminSettings {
     default_max_servers: number;
-    default_max_memory: number;
-    default_max_disk: number;
-    default_max_cpu: number;
 }
 
 export interface LimitOverride {
     max_servers: number | null;
-    max_memory: number | null;
-    max_disk: number | null;
-    max_cpu: number | null;
 }
 
 export interface AdminUserRow {
@@ -110,9 +99,6 @@ export interface AdminUserRow {
     override: LimitOverride;
     limits: {
         max_servers: number;
-        max_memory: number;
-        max_disk: number;
-        max_cpu: number;
     };
     overridden: boolean;
 }
@@ -126,6 +112,8 @@ export interface AdminUsersResponse {
 
 export interface AdminNodeRow {
     id: number;
+    /** Panel v2 nodes are addressed by uuid on the admin API (PUT /nodes/{node:uuid}). */
+    uuid: string;
     name: string;
     fqdn: string;
     public: boolean;

@@ -71,26 +71,117 @@ test('client routes expose overview, preview, create and delete', () => {
     }
 });
 
-test('admin routes expose eggs, plans, settings, users and nodes', () => {
+test('admin routes expose eggs, plans, default limits, users and nodes with explicit route keys', () => {
     const routes = read('routes/admin.php');
     for (const fragment of [
         "Route::get('/eggs'",
         "Route::get('/plans'",
         "Route::post('/plans'",
-        "Route::patch('/plans/{plan}'",
-        "Route::post('/plans/{plan}/toggle'",
-        "Route::delete('/plans/{plan}'",
-        "Route::get('/settings'",
-        "Route::patch('/settings'",
+        "Route::patch('/plans/{plan:id}'",
+        "Route::post('/plans/{plan:id}/toggle'",
+        "Route::delete('/plans/{plan:id}'",
+        "Route::get('/default-limits'",
+        "Route::patch('/default-limits'",
         "Route::get('/users'",
-        "Route::patch('/users/{user}/limits'",
-        "Route::delete('/users/{user}/limits'",
+        "Route::patch('/users/{user:uuid}/limits'",
+        "Route::delete('/users/{user:uuid}/limits'",
         "Route::get('/nodes'",
-        "Route::put('/nodes/{node}'",
+        "Route::put('/nodes/{node:uuid}'",
         'RequireSessionAuthentication::class',
     ]) {
         assert.ok(routes.includes(fragment), `routes/admin.php must contain ${fragment}`);
     }
+});
+
+test('admin routes never claim paths the panel reserves under /api/admin/extensions/<id>', () => {
+    // Panel v2 core registers /api/admin/extensions/{extension}/settings (GET, PATCH),
+    // /icon, /enable, /disable, /forms before extension routes are loaded, so an
+    // extension route at one of those paths would be shadowed and never reached.
+    const routes = read('routes/admin.php');
+    const reserved = ['settings', 'icon', 'enable', 'disable', 'forms'];
+    const paths = [...routes.matchAll(/Route::(?:get|post|patch|put|delete)\('([^']+)'/g)].map((match) => match[1]);
+    assert.ok(paths.length >= 10, 'expected the admin routes to be listed');
+    for (const path of paths) {
+        const firstSegment = path.split('/').filter(Boolean)[0] ?? '';
+        assert.ok(!reserved.includes(firstSegment), `admin route path ${path} collides with the panel's reserved extension path`);
+    }
+});
+
+test('node and user route parameters bind by uuid, matching what the admin screen sends', () => {
+    const routes = read('routes/admin.php');
+    // Pterodactyl\Models\Model has #[RouteKey('uuid')]; numeric ids would 404 on binding.
+    assert.ok(routes.includes("/nodes/{node:uuid}"), 'node updates must bind by uuid');
+    assert.ok(routes.includes("/users/{user:uuid}/limits"), 'user limits must bind by uuid');
+    assert.ok(!routes.includes('whereNumber(\'node\')'), 'node route must not require a numeric id');
+
+    const nodesController = read('src/Http/Controllers/Admin/NodeController.php');
+    assert.ok(nodesController.includes("'uuid' => $node->uuid"), 'GET /nodes must return each node uuid');
+
+    const api = read('src/client/api.ts');
+    assert.ok(api.includes('setNodeEnabled(nodeUuid: string, enabled: boolean)'), 'setNodeEnabled must take the node uuid');
+    assert.ok(api.includes('/nodes/${encodeURIComponent(nodeUuid)}'), 'node toggle must PUT /nodes/<uuid>');
+    assert.ok(api.includes('/default-limits'), 'settings API must use the non-reserved /default-limits path');
+    assert.ok(!api.includes('`${ADMIN_BASE}/settings`'), 'settings API must not use the reserved /settings path');
+
+    const nodesTab = read('src/client/components/admin/NodesTab.tsx');
+    assert.ok(nodesTab.includes('setNodeEnabled(node.uuid, enabled)'), 'NodesTab must send node.uuid');
+    assert.ok(!nodesTab.includes('setNodeEnabled(node.id'), 'NodesTab must not send the numeric node id');
+
+    const types = read('src/client/types.ts');
+    assert.match(types, /interface AdminNodeRow[\s\S]*?uuid: string;/);
+});
+
+test('user limits are the server count only (max_servers)', () => {
+    const resolver = read('src/Services/LimitResolver.php');
+    assert.ok(resolver.includes('max_servers'), 'LimitResolver must check max_servers');
+    for (const forbidden of ['max_memory', 'max_disk', 'max_cpu']) {
+        assert.ok(!resolver.includes(forbidden), `LimitResolver must not reference ${forbidden}`);
+    }
+
+    const usage = read('src/Services/UsageCalculator.php');
+    for (const forbidden of ['memory', 'disk', 'cpu']) {
+        assert.ok(!usage.includes(forbidden), `UsageCalculator must not total ${forbidden}`);
+    }
+
+    const settingsController = read('src/Http/Controllers/Admin/SettingsController.php');
+    assert.ok(settingsController.includes("'default_max_servers'"));
+    for (const forbidden of ['default_max_memory', 'default_max_disk', 'default_max_cpu']) {
+        assert.ok(!settingsController.includes(forbidden), `SettingsController must not validate ${forbidden}`);
+    }
+
+    const payloads = read('src/Support/Payloads.php');
+    const settingsPayload = payloads.slice(payloads.indexOf('public static function settings'));
+    for (const forbidden of ['default_max_memory', 'default_max_disk', 'default_max_cpu']) {
+        assert.ok(!settingsPayload.includes(forbidden), `Payloads::settings must not return ${forbidden}`);
+    }
+
+    const limitsLib = read('src/client/lib/limits.ts');
+    for (const forbidden of ['max_memory', 'max_disk', 'max_cpu']) {
+        assert.ok(!limitsLib.includes(forbidden), `limits.ts must not reference ${forbidden}`);
+    }
+
+    const usageMeters = read('src/client/components/UsageMeters.tsx');
+    for (const forbidden of ['max_memory', 'max_disk', 'max_cpu']) {
+        assert.ok(!usageMeters.includes(forbidden), `UsageMeters must not render ${forbidden}`);
+    }
+});
+
+test('the v1.0.0 migrations stay intact for existing installations', () => {
+    const settings = read('database/migrations/2026_12_26_000002_create_self_serve_settings_table.php');
+    for (const column of ['default_max_servers', 'default_max_memory', 'default_max_disk', 'default_max_cpu']) {
+        assert.ok(settings.includes(`'${column}'`), `settings migration must keep the ${column} column`);
+    }
+    const userLimits = read('database/migrations/2026_12_26_000003_create_self_serve_user_limits_table.php');
+    for (const column of ['max_servers', 'max_memory', 'max_disk', 'max_cpu']) {
+        assert.ok(userLimits.includes(`'${column}'`), `user limits migration must keep the ${column} column`);
+    }
+});
+
+test('extension.json and package.json share the same version', () => {
+    const manifest = JSON.parse(read('extension.json'));
+    const pkg = JSON.parse(read('package.json'));
+    assert.equal(manifest.version, pkg.version);
+    assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
 });
 
 test('every PHP source file is strict and balanced enough to load', () => {

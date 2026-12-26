@@ -23,7 +23,7 @@ export default function NodesTab() {
     const [nodes, setNodes] = useState<AdminNodeRow[] | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [togglingUuid, setTogglingUuid] = useState<string | null>(null);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -42,17 +42,18 @@ export default function NodesTab() {
     }, [load]);
 
     const handleToggle = async (node: AdminNodeRow, enabled: boolean) => {
-        setTogglingId(node.id);
+        setTogglingUuid(node.uuid);
         try {
-            await setNodeEnabled(node.id, enabled);
+            // Panel v2 nodes are addressed by uuid on the admin API.
+            await setNodeEnabled(node.uuid, enabled);
             setNodes((current) =>
-                current ? current.map((item) => (item.id === node.id ? { ...item, enabled } : item)) : current,
+                current ? current.map((item) => (item.uuid === node.uuid ? { ...item, enabled } : item)) : current,
             );
             toast.success(enabled ? `${node.name} を自動選択の対象にしました。` : `${node.name} を自動選択の対象から外しました。`);
         } catch (cause) {
             toast.error(httpErrorToHuman(cause));
         } finally {
-            setTogglingId(null);
+            setTogglingUuid(null);
         }
     };
 
@@ -126,13 +127,13 @@ export default function NodesTab() {
                     <Switch
                         checked={node.enabled}
                         onChange={(checked) => void handleToggle(node, checked)}
-                        disabled={togglingId === node.id}
+                        disabled={togglingUuid === node.uuid}
                         aria-label={`${node.name} を自動選択の対象にする`}
                     />
                 ),
             },
         ],
-        [togglingId],
+        [togglingUuid],
     );
 
     return (
@@ -160,7 +161,7 @@ export default function NodesTab() {
                     <Table
                         rows={nodes}
                         columns={columns}
-                        keyOf={(node) => String(node.id)}
+                        keyOf={(node) => node.uuid}
                         isFetching={loading}
                         emptyState={
                             <Empty size="compact">

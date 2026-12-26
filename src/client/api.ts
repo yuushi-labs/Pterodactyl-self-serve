@@ -75,13 +75,15 @@ export async function deletePlan(planId: number): Promise<void> {
     await http.delete(`${ADMIN_BASE}/plans/${planId}`);
 }
 
+// The panel reserves /api/admin/extensions/<id>/settings for extension settings,
+// so the global default limit lives at /default-limits.
 export async function fetchSettings(): Promise<AdminSettings> {
-    const response = await http.get<{ settings: AdminSettings }>(`${ADMIN_BASE}/settings`);
+    const response = await http.get<{ settings: AdminSettings }>(`${ADMIN_BASE}/default-limits`);
     return response.data.settings;
 }
 
 export async function updateSettings(input: AdminSettings): Promise<AdminSettings> {
-    const response = await http.patch<{ settings: AdminSettings }>(`${ADMIN_BASE}/settings`, input);
+    const response = await http.patch<{ settings: AdminSettings }>(`${ADMIN_BASE}/default-limits`, input);
     return response.data.settings;
 }
 
@@ -105,6 +107,7 @@ export async function fetchAdminNodes(): Promise<AdminNodeRow[]> {
     return response.data.nodes;
 }
 
-export async function setNodeEnabled(nodeId: number, enabled: boolean): Promise<void> {
-    await http.put(`${ADMIN_BASE}/nodes/${nodeId}`, { enabled });
+// Panel v2 binds Node route parameters by uuid, so send the node's uuid (not its id).
+export async function setNodeEnabled(nodeUuid: string, enabled: boolean): Promise<void> {
+    await http.put(`${ADMIN_BASE}/nodes/${encodeURIComponent(nodeUuid)}`, { enabled });
 }

@@ -9,12 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Pterodactyl\Models\User;
 
+/**
+ * A per-user override of the server count limit (max_servers). NULL falls back to the
+ * global default. The v1.0.0 max_memory / max_disk / max_cpu columns stay in the table
+ * for compatibility with existing installations but are no longer read or written.
+ */
 #[Fillable([
     'user_id',
     'max_servers',
-    'max_memory',
-    'max_disk',
-    'max_cpu',
 ])]
 class SelfServeUserLimit extends Model
 {
@@ -28,9 +30,6 @@ class SelfServeUserLimit extends Model
         return [
             'user_id' => 'integer',
             'max_servers' => 'integer',
-            'max_memory' => 'integer',
-            'max_disk' => 'integer',
-            'max_cpu' => 'integer',
         ];
     }
 

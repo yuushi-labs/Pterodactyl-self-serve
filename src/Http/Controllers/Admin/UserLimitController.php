@@ -19,8 +19,10 @@ use YuushiLabs\SelfServe\Support\Payloads;
  * /api/admin/extensions/self-serve/users
  *
  *   GET    /users?search=…            users with usage, overrides and effective limits
- *   PATCH  /users/{user}/limits       set per-user overrides (null = use the default)
- *   DELETE /users/{user}/limits       reset the user to the defaults
+ *   PATCH  /users/{user:uuid}/limits  set the per-user server count override (null = default)
+ *   DELETE /users/{user:uuid}/limits  reset the user to the defaults
+ *
+ * The only limit is the maximum number of servers (max_servers); 0 is unlimited.
  */
 final class UserLimitController extends AdminController
 {
@@ -56,9 +58,6 @@ final class UserLimitController extends AdminController
             ->whereIn('owner_id', $ids)
             ->selectRaw('owner_id')
             ->selectRaw('COUNT(*) AS server_count')
-            ->selectRaw('COALESCE(SUM(memory), 0) AS memory_total')
-            ->selectRaw('COALESCE(SUM(disk), 0) AS disk_total')
-            ->selectRaw('COALESCE(SUM(cpu), 0) AS cpu_total')
             ->groupBy('owner_id')
             ->toBase()
             ->get()
@@ -70,16 +69,8 @@ final class UserLimitController extends AdminController
         $payload = $users->map(function (User $user) use ($usageRows, $overrides, $defaults): array {
             $usageRow = $usageRows->get($user->id);
             $overrideRow = $overrides->get($user->id);
-            $override = $overrideRow instanceof SelfServeUserLimit ? [
-                'max_servers' => $overrideRow->max_servers,
-                'max_memory' => $overrideRow->max_memory,
-                'max_disk' => $overrideRow->max_disk,
-                'max_cpu' => $overrideRow->max_cpu,
-            ] : [
-                'max_servers' => null,
-                'max_memory' => null,
-                'max_disk' => null,
-                'max_cpu' => null,
+            $override = [
+                'max_servers' => $overrideRow instanceof SelfServeUserLimit ? $overrideRow->max_servers : null,
             ];
 
             return [
@@ -91,16 +82,10 @@ final class UserLimitController extends AdminController
                 'root_admin' => (bool) $user->root_admin,
                 'usage' => [
                     'servers' => (int) ($usageRow->server_count ?? 0),
-                    'memory' => (int) ($usageRow->memory_total ?? 0),
-                    'disk' => (int) ($usageRow->disk_total ?? 0),
-                    'cpu' => (int) ($usageRow->cpu_total ?? 0),
                 ],
                 'override' => $override,
                 'limits' => [
                     'max_servers' => $override['max_servers'] ?? $defaults->default_max_servers,
-                    'max_memory' => $override['max_memory'] ?? $defaults->default_max_memory,
-                    'max_disk' => $override['max_disk'] ?? $defaults->default_max_disk,
-                    'max_cpu' => $override['max_cpu'] ?? $defaults->default_max_cpu,
                 ],
                 'overridden' => $overrideRow instanceof SelfServeUserLimit,
             ];
@@ -120,22 +105,14 @@ final class UserLimitController extends AdminController
 
         $validated = $request->validate([
             'max_servers' => ['present', 'nullable', 'integer', 'min:0', 'max:1000000'],
-            'max_memory' => ['present', 'nullable', 'integer', 'min:0', 'max:104857600'],
-            'max_disk' => ['present', 'nullable', 'integer', 'min:0', 'max:1048576000'],
-            'max_cpu' => ['present', 'nullable', 'integer', 'min:0', 'max:100000000'],
         ]);
 
-        $values = [
-            'max_servers' => $validated['max_servers'] === null ? null : (int) $validated['max_servers'],
-            'max_memory' => $validated['max_memory'] === null ? null : (int) $validated['max_memory'],
-            'max_disk' => $validated['max_disk'] === null ? null : (int) $validated['max_disk'],
-            'max_cpu' => $validated['max_cpu'] === null ? null : (int) $validated['max_cpu'],
-        ];
+        $maxServers = $validated['max_servers'] === null ? null : (int) $validated['max_servers'];
 
-        if ($values['max_servers'] === null && $values['max_memory'] === null && $values['max_disk'] === null && $values['max_cpu'] === null) {
+        if ($maxServers === null) {
             SelfServeUserLimit::query()->where('user_id', $user->id)->delete();
         } else {
-            SelfServeUserLimit::query()->updateOrCreate(['user_id' => $user->id], $values);
+            SelfServeUserLimit::query()->updateOrCreate(['user_id' => $user->id], ['max_servers' => $maxServers]);
         }
 
         return new JsonResponse($this->stateFor($user));
@@ -160,16 +137,8 @@ final class UserLimitController extends AdminController
         return [
             'user_id' => $user->id,
             'usage' => $this->usage->forUser($user),
-            'override' => $row instanceof SelfServeUserLimit ? [
-                'max_servers' => $row->max_servers,
-                'max_memory' => $row->max_memory,
-                'max_disk' => $row->max_disk,
-                'max_cpu' => $row->max_cpu,
-            ] : [
-                'max_servers' => null,
-                'max_memory' => null,
-                'max_disk' => null,
-                'max_cpu' => null,
+            'override' => [
+                'max_servers' => $row instanceof SelfServeUserLimit ? $row->max_servers : null,
             ],
             'limits' => $this->limits->effectiveFor($user),
         ];
