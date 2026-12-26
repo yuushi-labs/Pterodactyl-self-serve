@@ -12,6 +12,16 @@ Panel 本体のファイルは変更せず、公式の Extension SDK（`@pteroda
 - PHP: `^8.3`
 - Node.js: `>=22.12`（ビルド・テスト用）
 
+## v1.1.1 の変更点
+
+- **サーバー作成が HTTP 500 になる不具合を修正しました**（作成失敗後に `DeleteServer` が Wings から 404 を受ける連鎖も解消）。
+  - 原因: Panel 本体の `CreateServer` は「DB トランザクションをコミットしてから Wings にサーバー作成を依頼する」設計ですが、拡張側の `ServerProvisioner` がその呼び出しを外側の `DB::transaction` で囲んでいました。内側のトランザクションがセーブポイント扱いになりコミットされないため、Wings から Panel のサーバー行が見えずに 500 を返し、後片付けの `DeleteServer` が Wings から 404 を受けていました。
+  - 修正: `CreatesServers::create()` を DB トランザクションの外で呼ぶようにしました。万一トランザクション内で呼ばれた場合は実行を拒否して警告ログを残します。連打による上限突破と Allocation の二重取得は `Cache::lock`（`self-serve:provision`、30 秒）で直列化して防ぎます。
+  - 追跡レコード（`self_serve_servers`）の保存に失敗しても、作成済みのサーバーはエラーにせず警告ログだけ残します。
+- **サーバー削除も同じ問題を避けるよう修正**: `ServerRemover` が `DeletesServers::delete()`（Wings 通信と Panel 自身のトランザクション）を外側の `DB::transaction` で囲まないようにし、サーバーごとの `Cache::lock`（`self-serve:delete:<uuid>`）で同時削除を直列化します。
+- 回帰テスト `test/provisioning.test.ts` を追加（`CreatesServers::create()` が `DB::transaction` の外にあり `Cache::lock` で排他されていること、削除も同様であることを検証）。
+- バージョンを `1.1.1` に更新（`extension.json` / `package.json`）。
+
 ## v1.1.0 の変更点
 
 - **GitHub Releases 連携の自動アップデート（案A）** を追加しました。管理画面 **Admin → セルフサービス → アップデート** タブから確認・実行できます。
@@ -113,16 +123,15 @@ Allocation は選ばれた Node の未割当の中から、ポート番号順（
 
 ### 連打・同時実行への対策
 
-サーバー作成は 1 つの DB トランザクションの中で次の順に行い、上限突破や同じ空き Allocation の二重取得を防ぎます。
+サーバー作成は `Cache::lock`（`self-serve:provision`、30 秒。最大 10 秒待機）で 1 件ずつ直列化し、ロックの中で次の順に行います。上限突破や同じ空き Allocation の二重取得を防ぎます。
 
-1. ユーザーの行を `SELECT ... FOR UPDATE` でロック（同じユーザーの同時リクエストを直列化）
-2. 自動選択対象の Node 行を Node ID の昇順で `FOR UPDATE` ロック（別ユーザーの同時リクエストとも直列化）
-3. ロック取得後に使用量と上限を再計算して判定
-4. 候補 Node を再評価し、選んだ Allocation 行を `FOR UPDATE` で確認
-5. Panel の `Pterodactyl\Contracts\Servers\CreatesServers` 契約でサーバーを作成し、`self_serve_servers` に追跡レコードを保存
-6. どこかで失敗した場合はトランザクションがロールバックされ、確保した Allocation は解放されます
+1. ロック取得後にユーザー・プラン・Egg を確認し、使用量と上限を再計算して判定
+2. 候補 Node を再評価し、未割当の Allocation を 1 つ選ぶ
+3. Panel の `Pterodactyl\Contracts\Servers\CreatesServers` 契約でサーバーを作成（**DB トランザクションの外**で呼びます。Panel 自身がトランザクションをコミットしてから Wings に依頼するため、外側でトランザクションを張ると Wings からサーバーが見えなくなります）
+4. `self_serve_servers` に追跡レコードを保存（保存に失敗しても作成済みのサーバーはエラーにせず警告ログを残します）
+5. 作成に失敗した場合は Panel の `CreateServer` が確保した Allocation と行を片付けます
 
-削除も同様に、トランザクション内でサーバー行と追跡行をロックして検証したうえで、`Pterodactyl\Contracts\Servers\DeletesServers` 契約で削除します。
+削除も DB トランザクションの外で検証してから `Pterodactyl\Contracts\Servers\DeletesServers` 契約で削除します。同じサーバーに対する同時削除は `Cache::lock`（`self-serve:delete:<uuid>`）で直列化します。
 
 ## インストール
 
@@ -240,7 +249,7 @@ PHP を使わずに Node.js だけで作る場合は、同梱のパッカーを�
 ```sh
 npm run build
 npm run pack
-# 出力: release/self-serve.pteroext と release/self-serve-v1.1.0.pteroext
+# 出力: release/self-serve.pteroext と release/self-serve-v1.1.1.pteroext
 ```
 
 パッカーは `extension.json`・`composer.json`・`routes/`・`database/`・`dist/`・`src/`（`autoload.psr-4` のディレクトリ）を収録し、`node_modules`・テスト・`.map` ファイル・隠しファイルは除外します。
@@ -363,7 +372,7 @@ test/                          node:test によるユニットテスト
 
 ## 既知の制約
 
-- サーバーの作成は Panel の `CreatesServers` 契約に従うため、作成直後は `installing` 状態になり、Wings によるインストール完了後に利用可能になります。Wings に接続できない場合はトランザクションがロールバックされ、サーバーは作成されません。
+- サーバーの作成は Panel の `CreatesServers` 契約に従うため、作成直後は `installing` 状態になり、Wings によるインストール完了後に利用可能になります。Wings に接続できない場合は Panel の `CreateServer` が作成途中のレコードを削除するため、サーバーは作成されません。
 - サーバーの削除は `DeletesServers` 契約（強制削除フラグなし）を使います。Wings に接続できない場合は削除が失敗します（Panel 標準の削除と同じ挙動です）。
 - 使用量はユーザーが所有する全サーバーの台数です。管理者が後から上限を下げても既存サーバーは削除されず、新規作成のみがブロックされます。
 - プランを削除すると、そのプランで作成済みのサーバーは残りますが、一覧上のプラン名は「削除済み」と表示されます（`self_serve_servers.plan_id` は `NULL` になります）。

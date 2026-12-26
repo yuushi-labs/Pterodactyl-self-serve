@@ -199,10 +199,11 @@ test('the admin screen adds an update tab with check and one-click apply, defaul
     }
 });
 
-test('the extension is released as v1.1.0', () => {
+test('the extension is released as v1.1.1 or newer', () => {
     const manifest = JSON.parse(read('extension.json'));
     const pkg = JSON.parse(read('package.json'));
-    assert.equal(manifest.version, '1.1.0');
-    assert.equal(pkg.version, '1.1.0');
-    assert.ok(read('README.md').includes('v1.1.0'));
+    assert.equal(manifest.version, pkg.version);
+    const againstCurrent = compareSemver(manifest.version, '1.1.1');
+    assert.ok(againstCurrent !== null && againstCurrent >= 0, `expected >= 1.1.1, got ${manifest.version}`);
+    assert.ok(read('README.md').includes(`v${manifest.version}`));
 });
