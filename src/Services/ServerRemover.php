@@ -14,9 +14,11 @@ use YuushiLabs\SelfServe\Models\SelfServeServer;
 use YuushiLabs\SelfServe\Support\Names;
 
 /**
- * Deletes a server only when the signed-in user owns it AND it is recorded as
- * self-created in `self_serve_servers`, so a server an admin assigned to the user
- * can never be removed through the self-serve screen.
+ * Deletes any server the signed-in user owns, whether it was created through the
+ * self-serve screen (has a self_serve_servers tracking row) or from the Panel admin
+ * area / assigned by an admin. Ownership is checked against the Panel server row
+ * (owner_id = the signed-in user), so a server owned by someone else can never be
+ * removed through this endpoint. The exact server name must also be confirmed.
  *
  * DeletesServers::delete() talks to Wings and then commits its own DB::transaction to
  * remove the Panel row, so it is called outside any database transaction (an outer
@@ -63,19 +65,26 @@ final class ServerRemover
             throw new SelfServeException('サーバーが見つかりません。すでに削除された可能性があります。', 404);
         }
 
-        $tracked = SelfServeServer::query()->where('server_id', $server->id)->first();
-        if (! $tracked instanceof SelfServeServer || $tracked->user_id !== $user->id || $server->owner_id !== $user->id) {
-            throw new SelfServeException('このサーバーは削除できません。自分で作成したサーバーだけ削除できます。', 403);
+        // Ownership is the only scope: self-created and admin-created servers alike are
+        // deletable by their owner, and never by anyone else.
+        if ($server->owner_id !== $user->id) {
+            throw new SelfServeException('このサーバーは削除できません。自分が所有するサーバーだけ削除できます。', 403);
         }
 
         if ($confirmName === null || Names::trim($confirmName) !== $server->name) {
             throw new SelfServeException('確認のため、サーバー名を正確に入力してください。', 422);
         }
 
+        $tracked = SelfServeServer::query()->where('server_id', $server->id)->first();
+        $serverId = $server->id;
+
         // Outside DB::transaction on purpose: Panel calls Wings and removes its own row in
-        // a transaction it commits itself. The tracking row also cascades with the server.
+        // a transaction it commits itself. A tracking row, when present, also cascades with
+        // the server row; it is deleted explicitly after the delete succeeds.
         $this->deletes->delete($server);
 
-        SelfServeServer::query()->where('server_id', $server->id)->delete();
+        if ($tracked instanceof SelfServeServer) {
+            SelfServeServer::query()->where('server_id', $serverId)->delete();
+        }
     }
 }

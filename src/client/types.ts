@@ -21,6 +21,8 @@ export interface EffectiveLimits {
 }
 
 export interface OwnedServer {
+    /** 'self_serve' when a self_serve_servers tracking row exists, otherwise 'panel'. */
+    source: 'self_serve' | 'panel';
     uuid: string | null;
     name: string | null;
     status: string | null;

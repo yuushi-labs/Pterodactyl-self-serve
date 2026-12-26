@@ -66,7 +66,18 @@ export default function SelfServeScreen() {
                         server.name ?? '—'
                     ),
             },
-            { id: 'plan', label: 'プラン', cell: (server) => server.plan_name ?? '削除済み' },
+            {
+                id: 'plan',
+                label: 'プラン',
+                cell: (server) =>
+                    server.source === 'self_serve' ? (
+                        (server.plan_name ?? '削除済み')
+                    ) : (
+                        <Badge tone="neutral" variant="soft">
+                            管理画面作成
+                        </Badge>
+                    ),
+            },
             { id: 'specs', label: 'スペック', cell: (server) => formatSpecs(server) },
             {
                 id: 'placement',
@@ -108,7 +119,7 @@ export default function SelfServeScreen() {
         <PageContentBlock title="サーバー作成">
             <PageHeading
                 title="サーバー作成"
-                description="用意されたプランを選んで、自分のサーバーを作成・削除できます。"
+                description="用意されたプランを選んでサーバーを作成できます。所有しているサーバーはすべて一覧に表示され、削除できます。"
                 actions={
                     <Button isSecondary size="small" onClick={() => void load()} isLoading={loading}>
                         更新
@@ -147,7 +158,7 @@ export default function SelfServeScreen() {
                         <CreateServerForm overview={overview} onCreated={() => load()} />
                     </Card>
 
-                    <Card title={`作成したサーバー（${overview.servers.length}台）`}>
+                    <Card title={`所有サーバー一覧（${overview.servers.length}台）`}>
                         <Table
                             rows={overview.servers}
                             columns={columns}
@@ -163,6 +174,9 @@ export default function SelfServeScreen() {
                                 </Empty>
                             }
                         />
+                        <p className="ss-muted ss-small ss-mt">
+                            使用枠の台数（{overview.usage.servers} 台）は、この一覧の件数と同じです。管理画面で作成されたサーバーも削除できます。
+                        </p>
                     </Card>
 
                     <DeleteServerDialog

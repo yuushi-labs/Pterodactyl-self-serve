@@ -6,6 +6,7 @@ namespace YuushiLabs\SelfServe\Http\Controllers\Client;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Pterodactyl\Models\Server;
 use Pterodactyl\Models\User;
 use YuushiLabs\SelfServe\Models\SelfServePlan;
 use YuushiLabs\SelfServe\Models\SelfServeServer;
@@ -16,7 +17,12 @@ use YuushiLabs\SelfServe\Support\Payloads;
 /**
  * GET /api/client/extensions/self-serve/overview
  *
- * The signed-in user's usage, effective limits, enabled plans and self-created servers.
+ * The signed-in user's usage, effective limits, enabled plans and owned servers.
+ *
+ * The server list and UsageCalculator use the same query (every Server with
+ * owner_id = the signed-in user), so the usage count and the list length always
+ * match: self-created servers, admin-created servers and admin-assigned servers
+ * are all listed and can all be deleted (with the exact-name confirmation).
  */
 final class OverviewController
 {
@@ -40,13 +46,27 @@ final class OverviewController
             ->values()
             ->all();
 
-        $servers = SelfServeServer::query()
-            ->where('user_id', $user->id)
-            ->with(['server.allocation', 'server.node', 'plan'])
+        // Same query as UsageCalculator::forUserId(): every server this user owns.
+        $owned = Server::query()
+            ->where('owner_id', $user->id)
+            ->with(['allocation', 'node'])
             ->orderByDesc('id')
+            ->get();
+
+        $trackedByServerId = SelfServeServer::query()
+            ->whereIn('server_id', $owned->pluck('id')->all())
+            ->with('plan')
             ->get()
-            ->filter(static fn (SelfServeServer $tracked): bool => $tracked->server !== null)
-            ->map(static fn (SelfServeServer $tracked): array => Payloads::ownedServer($tracked))
+            ->keyBy('server_id');
+
+        $servers = $owned
+            ->map(static function (Server $server) use ($trackedByServerId): array {
+                $tracked = $trackedByServerId->get($server->id);
+
+                return $tracked instanceof SelfServeServer
+                    ? Payloads::ownedServer($tracked, $server)
+                    : Payloads::panelServer($server);
+            })
             ->values()
             ->all();
 
