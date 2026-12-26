@@ -10,6 +10,8 @@ import type {
     OwnedServer,
     PlacementPreview,
     PlanInput,
+    UpdateApplyResult,
+    UpdateStatus,
 } from './types';
 
 const CLIENT_BASE = '/api/client/extensions/self-serve';
@@ -111,4 +113,30 @@ export async function fetchAdminNodes(): Promise<AdminNodeRow[]> {
 // Panel v2 binds Node route parameters by uuid, so send the node's uuid (not its id).
 export async function setNodeEnabled(nodeUuid: string, enabled: boolean): Promise<void> {
     await http.put(`${ADMIN_BASE}/nodes/${encodeURIComponent(nodeUuid)}`, { enabled });
+}
+
+// ---------------------------------------------------------------------------
+// Admin update endpoints (never under the panel-reserved /settings path)
+// ---------------------------------------------------------------------------
+
+export async function fetchUpdateStatus(): Promise<UpdateStatus> {
+    const response = await http.get<{ update: UpdateStatus }>(`${ADMIN_BASE}/updates/status`);
+    return response.data.update;
+}
+
+export async function checkForUpdates(): Promise<UpdateStatus> {
+    // The panel's http client times out at 20s by default; a GitHub check can need a little more.
+    const response = await http.post<{ update: UpdateStatus }>(`${ADMIN_BASE}/updates/check`, undefined, { timeout: 60000 });
+    return response.data.update;
+}
+
+export async function applyUpdate(): Promise<UpdateApplyResult> {
+    // Download, checksum verification and install can take longer than the default timeout.
+    const response = await http.post<UpdateApplyResult>(`${ADMIN_BASE}/updates/apply`, undefined, { timeout: 180000 });
+    return response.data;
+}
+
+export async function setAutoUpdate(enabled: boolean): Promise<UpdateStatus> {
+    const response = await http.patch<{ update: UpdateStatus }>(`${ADMIN_BASE}/updates/auto`, { auto_update: enabled });
+    return response.data.update;
 }

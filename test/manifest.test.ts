@@ -44,7 +44,10 @@ test('the provider class file exists at the manifest namespace', () => {
 
 test('five migrations create the documented tables', () => {
     const directory = join(root, 'database', 'migrations');
-    const files = readdirSync(directory).filter((file) => file.endsWith('.php')).sort();
+    // The additive update-state migration (v1.1.0) is checked in test/update.test.ts.
+    const files = readdirSync(directory)
+        .filter((file) => file.endsWith('.php') && !file.includes('add_update_state_to_self_serve_settings'))
+        .sort();
     assert.equal(files.length, 5);
 
     const expected = ['self_serve_plans', 'self_serve_settings', 'self_serve_user_limits', 'self_serve_nodes', 'self_serve_servers'];

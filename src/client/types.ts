@@ -133,6 +133,23 @@ export interface AdminNodeRow {
     enabled: boolean;
 }
 
+export interface UpdateStatus {
+    current_version: string;
+    latest_version: string | null;
+    update_available: boolean;
+    auto_update: boolean;
+    last_update_check_at: string | null;
+    last_update_error: string | null;
+    release_url: string | null;
+}
+
+export interface UpdateApplyResult {
+    update: UpdateStatus;
+    installed_version: string | null;
+    updated: boolean;
+    message?: string;
+}
+
 export interface PlanInput {
     name: string;
     egg_id: number;

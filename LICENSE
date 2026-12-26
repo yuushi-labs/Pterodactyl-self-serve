@@ -1,21 +1,75 @@
-MIT License
+YUUSHI-LABS NON-COMMERCIAL SOURCE-AVAILABLE LICENSE
+Version 1.0
 
 Copyright (c) 2026 yuushi-labs
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This license applies to the software and associated documentation files
+(the "Software") in this repository. By using, copying, modifying, or
+distributing any part of the Software, you agree to the terms below.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Permission granted
+   Subject to the conditions of this license, you are permitted to use,
+   view, learn from, and modify the Software for personal and
+   non-commercial purposes only, provided that:
+   - you keep this copyright notice, the author name "yuushi-labs", and
+     this license text intact in all copies and substantial portions of
+     the Software (including modified versions); and
+   - you clearly indicate any changes you made.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Prohibited uses
+   Without the prior written permission of the copyright holder, you may
+   not:
+   a. Commercial use: use the Software for any commercial or profit-making
+      purpose, including monetizing it, offering it as part of a paid
+      product or service, or including it in paid hosting or a paid
+      distribution;
+   b. Sale, trade, or paid transfer: sell, trade, license, sublicense, or
+      otherwise transfer or redistribute the Software or any modified
+      version of it for money or other consideration;
+   c. Misrepresentation of authorship: remove, alter, or obscure the
+      copyright notice, the author name "yuushi-labs", or this license; or
+      falsely claim that you created, or are the original author of, the
+      Software or any substantial portion of it.
+
+3. No warranty and limitation of liability
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+   IN NO EVENT SHALL THE AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+4. Termination
+   Any use of the Software that violates this license is unauthorized and
+   automatically terminates the permissions granted to you under this
+   license. Upon termination, you must stop using the Software and destroy
+   all copies in your possession.
+
+---
+
+日本語での参考訳（法的効力については英語本文が優先されます）
+
+Copyright (c) 2026 yuushi-labs
+
+本ライセンスは、このリポジトリのソフトウェアおよび関連ドキュメント（以下「本ソフトウェア」）に適用されます。
+本ソフトウェアを利用、複製、改変、配布した時点で、以下の条件に同意したものとみなします。
+
+1. 許可されること
+   本ライセンスの条件に従う限り、個人・非商用の目的に限り、本ソフトウェアの利用、閲覧、学習、および改変ができます。
+   ただし、次の条件を満たす必要があります。
+   - すべてのコピーおよび重要な部分（改変版を含む）に、この著作権表示、作者名「yuushi-labs」、および本ライセンス文を維持すること
+   - 改変した場合は、その旨を明示すること
+
+2. 禁止されること（著作権者の事前の書面による許可がない限り）
+   a. 商用利用: 営利目的での利用（収益化、有料の製品・サービスへの組み込み、有料のホスティングや有料配布への組み込み等を含む）
+   b. 売買・取引・有償譲渡: 本ソフトウェアやその改変版を、金銭その他の対価と引き換えに販売、取引、譲渡、再配布すること
+   c. 自作発言: 著作権表示・作者名「yuushi-labs」・本ライセンス文の削除や改変を行うこと、または本ソフトウェア（もしくはその重要な部分）を自分が作成した、もしくは自分が原作者であると偽ること
+
+3. 無保証・免責
+   本ソフトウェアは「現状のまま（AS IS）」提供され、明示・黙示を問わずいかなる保証もありません。
+   作者および著作権者は、本ソフトウェアの使用またはその他の取扱いから生じるいかなる請求・損害・その他の責任についても責任を負いません。
+
+4. 終了
+   本ライセンスに違反する利用は認められず、本ライセンスで与えられた許可は自動的に終了します。
+   終了後は、本ソフトウェアの利用を中止し、所有するすべてのコピーを破棄してください。

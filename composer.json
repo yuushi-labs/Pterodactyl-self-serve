@@ -2,7 +2,7 @@
     "name": "yuushi-labs/pterodactyl-self-serve",
     "description": "Self-service server creator extension for Pterodactyl Panel v2.",
     "type": "library",
-    "license": "MIT",
+    "license": "proprietary",
     "require": {
         "php": "^8.3"
     },

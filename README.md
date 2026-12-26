@@ -12,6 +12,18 @@ Panel 本体のファイルは変更せず、公式の Extension SDK（`@pteroda
 - PHP: `^8.3`
 - Node.js: `>=22.12`（ビルド・テスト用）
 
+## v1.1.0 の変更点
+
+- **GitHub Releases 連携の自動アップデート（案A）** を追加しました。管理画面 **Admin → セルフサービス → アップデート** タブから確認・実行できます。
+  - **既定は OFF（安全側）**: 毎日の定期チェックと手動の **今すぐ確認** で GitHub Releases の最新バージョンを確認し、新しければ管理画面に通知と **今すぐ更新** ボタンを表示します。自動では更新しません。
+  - **自動アップデートを有効にする** を ON にすると、毎日 1 回の定期チェックで新バージョンが見つかったときに、取得・SHA-256 検証・上書き更新まで自動で行います。
+  - 更新は Panel 公式の `InstallsExtensions::install()` 契約（`replace = true`）を使い、コア予約パスを避けて `/updates/status`・`/updates/check`・`/updates/apply`・`/updates/auto` の管理 API を追加しています。
+  - 更新状態は新しい追加マイグレーションで既存の `self_serve_settings` に `auto_update` / `last_update_check_at` / `latest_known_version` / `last_update_error` カラムを追加して保存します（既存のマイグレーションは変更しません）。
+- **全ページのフッター著作権表記**: Pterodactyl の著作権表記（`© 2015 - <年>`）の下に `Yuushi-Labs 2026`（サーバー年が 2027 年以降なら `Yuushi-Labs 2026-<年>`）を表示します。ログイン前後どちらのページにも表示します。
+  - 他の Yuushi-Labs 拡張（Pterodactyl-ja / 認証拡張）と同時に入っている場合でも、`window.__yuushiLabsFooterOwner` と `data-yuushi-labs-footer="1"` の共通ルールで担当を 1 つに決め、二重表示しません。担当を譲る側は何もしません。
+- **ライセンスをカスタム非商用ライセンスに変更**: 個人・非商用での利用・閲覧・学習・改変は許可し、商用利用・売買/有償譲渡/再配布・自作発言を禁止します（無保証）。英語正文と日本語参考訳は `LICENSE` を参照してください。
+- バージョンを `1.1.0` に更新（`extension.json` / `package.json`）。
+
 ## v1.0.2 の変更点
 
 - **ダッシュボード（サーバー一覧ページ）からセルフサーバー作成** ができるようになりました。サーバー一覧の上に「セルフサービス」バー（現在の台数表示 `1 / 2 台` ＋ **＋ サーバーを作成** ボタン ＋ 一覧・削除・使用枠／管理画面へのリンク）を表示し、ボタンから開くダイアログでサーバー名・プラン選択・配置先プレビュー・作成をそのまま実行できます。
@@ -49,7 +61,7 @@ Panel 本体のファイルは変更せず、公式の Extension SDK（`@pteroda
 
 ### 管理者向け（Admin → セルフサービス）
 
-タブで 3 つの設定を管理します。
+タブで 4 つの設定を管理します。
 
 1. **プラン設定**
    - Egg 一覧の取得（Egg が持つ環境変数・デフォルト値も取得）
@@ -64,6 +76,12 @@ Panel 本体のファイルは変更せず、公式の Extension SDK（`@pteroda
 3. **Node 自動選択**
    - 全 Node の空きメモリ・空きディスク・空きポート数・メンテナンス状態を一覧表示
    - 自動選択の対象にする/外すをスイッチで切り替え
+4. **アップデート**
+   - 現在のバージョン・最新バージョン（GitHub Releases）・最終確認日時・エラーを表示
+   - **今すぐ確認**: GitHub Releases の最新バージョンを確認（ネットワークアクセス）
+   - 新バージョンがあるときは通知と **今すぐ更新** ボタンを表示し、確認ダイアログのあとダウンロード・SHA-256 検証・上書き更新を実行（更新後はページを再読み込み）
+   - **自動アップデートを有効にする** スイッチ（既定 OFF）。ON のときは毎日 1 回の定期チェックで自動更新。OFF でも定期チェックと通知は行う
+   - 最終確認日時・確認結果・エラーは `self_serve_settings` に保存
 
 ## 自動配置のルール
 
@@ -124,7 +142,7 @@ php artisan p:extension:install self-serve.pteroext --enable
 初回の有効化時に拡張のマイグレーションが実行され、次の 5 テーブルが作成されます。
 
 - `self_serve_plans` — プラン
-- `self_serve_settings` — 全体デフォルト上限（1 行）
+- `self_serve_settings` — 全体デフォルト上限（1 行）と更新状態カラム（v1.1.0 の追加マイグレーションで追加）
 - `self_serve_user_limits` — ユーザー個別上限
 - `self_serve_nodes` — 自動選択対象 Node
 - `self_serve_servers` — セルフ作成サーバーの追跡
@@ -140,6 +158,18 @@ php artisan p:extension:install self-serve.pteroext --enable
 
 ## 更新
 
+### 管理画面から（v1.1.0 以降）
+
+**Admin → セルフサービス → アップデート** タブで更新できます。
+
+- **今すぐ確認**: GitHub Releases の最新バージョンを確認します。
+- 新しいバージョンがある場合は通知と **今すぐ更新** ボタンが表示され、押すとパッケージをダウンロードし、`SHA256SUMS.txt` と照合（SHA-256 完全一致）してから Panel の `InstallsExtensions::install(..., true, true)` 契約で置き換えます。
+- **自動アップデートを有効にする** を ON にすると、拡張のサービスプロバイダーが登録する毎日 1 回のスケジュール（`self-serve:auto-update`）で、確認と自動更新を行います。OFF のときも毎日 1 回の確認と通知は行いますが、自動ではインストールしません。
+- 定期実行には Panel のスケジューラ（cron で `php artisan schedule:run` を毎分実行する標準構成）が必要です。
+- 更新は root 管理者のログインセッション（`RequireSessionAuthentication` + `root_admin` 再確認）からのみ実行できます。
+
+### 手動で置き換える場合
+
 同じ拡張 ID の新しいパッケージで置き換えます。CLI では `--replace` を付けます。
 
 ```sh
@@ -147,6 +177,18 @@ php artisan p:extension:install self-serve.pteroext --replace
 ```
 
 すでに有効な拡張は更新後も有効状態を維持します。更新後はブラウザをリロードしてフロントエンドの新しいバンドルを読み込んでください。
+v1.0.2 以前から v1.1.0 へ上げる場合は、追加マイグレーション（`2026_12_26_000006_add_update_state_to_self_serve_settings_table.php`）が `self_serve_settings` に更新状態カラムを追加します。
+
+### アップデートの安全設計
+
+- **取得元の固定**: 確認は `https://api.github.com/repos/yuushi-labs/Pterodactyl-self-serve/releases/latest` のみ、ダウンロードは `https://github.com/yuushi-labs/Pterodactyl-self-serve/releases/download/<tag>/<asset>` から。
+- **SSRF・リダイレクト対策**: API リクエストはリダイレクトを拒否し、ダウンロードはリダイレクトを手動で追跡して、HTTPS・許可ホスト（`github.com` / `release-assets.githubusercontent.com` / `objects.githubusercontent.com`）・ポート 443・認証情報なしを検証します。リダイレクトは最大 3 回です。
+- **SHA-256 検証**: パッケージと `SHA256SUMS.txt` の両方を取得し、`hash_equals()` で完全一致した場合のみ `InstallsExtensions::install()` を呼びます。あわせてアーカイブ内の `extension.json` の `id`（`self-serve`）と `version` がリリースと一致することを確認します。
+- **リリース検証**: 下書き（draft）・プレリリース（prerelease）は除外し、タグ `vX.Y.Z` のうち現在のバージョンより新しい場合のみ適用します（SemVer 比較）。
+- **サイズ・タイムアウト**: API 1 MiB、`SHA256SUMS.txt` 128 KiB、パッケージ 50 MiB の上限と、接続 5 秒・API 10 秒・チェックサム 15 秒・パッケージ 60 秒のタイムアウト。
+- **二重実行防止**: `Cache::lock`（`self-serve:update`）で、手動確認・手動更新・定期実行の同時実行を防ぎます。パッケージの置き換え自体も Panel の拡張ロックで直列化されます。
+- **一時ファイル**: `storage/app/self-serve-updates/<ランダム>` にまとめ、成功・失敗にかかわらず `finally` でディレクトリごと削除します。
+- **既定 OFF**: 自動アップデートは既定で無効です。有効化は root 管理者の明示操作でのみ行えます。
 
 ## アンインストール
 
@@ -178,7 +220,7 @@ npm run check
 # = npm run test && npm run typecheck && npm run build
 ```
 
-- `npm test` — Node.js のテストランナーで、書式・入力検証・上限計算・状態バッジ・ダッシュボードバーの状態判定・マニフェスト/ルート/マイグレーション構成を検証
+- `npm test` — Node.js のテストランナーで、書式・入力検証・上限計算・状態バッジ・ダッシュボードバーの状態判定・アップデートの SemVer/API 検証・フッター表記の3拡張連携・ライセンス・マニフェスト/ルート/マイグレーション構成を検証
 - `npm run typecheck` — TypeScript の型チェック
 - `npm run build` — `@pterodactyl/sdk/vite` プリセットで `dist/client.js` と遅延読み込みチャンクを生成
 
@@ -198,7 +240,7 @@ PHP を使わずに Node.js だけで作る場合は、同梱のパッカーを�
 ```sh
 npm run build
 npm run pack
-# 出力: release/self-serve.pteroext と release/self-serve-v1.0.2.pteroext
+# 出力: release/self-serve.pteroext と release/self-serve-v1.1.0.pteroext
 ```
 
 パッカーは `extension.json`・`composer.json`・`routes/`・`database/`・`dist/`・`src/`（`autoload.psr-4` のディレクトリ）を収録し、`node_modules`・テスト・`.map` ファイル・隠しファイルは除外します。
@@ -220,10 +262,13 @@ npm run pack
 |---|---|---|
 | ダッシュボード（サーバー一覧） | `/` | サーバー一覧の上に「セルフサービス」バー（台数表示・＋ サーバーを作成・一覧/管理リンク）。ダイアログでサーバー作成フォームを開く |
 | サーバー作成（ユーザー） | `/account/self-serve` | サーバー台数の使用枠ゲージ、サーバー作成フォーム（名前・プラン選択・配置先プレビュー）、作成したサーバー一覧、削除確認ダイアログ |
-| セルフサービス設定（管理者） | `/panel/self-serve` | タブ: プラン設定 / ユーザー枠 / Node 自動選択 |
+| セルフサービス設定（管理者） | `/panel/self-serve` | タブ: プラン設定 / ユーザー枠 / Node 自動選択 / アップデート |
 | プラン設定タブ | 同上 | プラン一覧、プラン追加・編集ダイアログ（Egg 選択で環境変数初期値の入力欄が展開） |
 | ユーザー枠タブ | 同上 | 全体デフォルト上限（最大サーバー台数）フォーム、ユーザー検索・一覧、個別上限編集ダイアログ |
 | Node 自動選択タブ | 同上 | Node ごとの空きメモリ・空きディスク・空きポート数、自動選択スイッチ |
+| アップデートタブ | 同上 | 現在/最新バージョン、最終確認日時、今すぐ確認、今すぐ更新（ワンクリック＋確認ダイアログ）、自動アップデートスイッチ（既定 OFF）、安全設計の説明 |
+
+すべてのページで、Pterodactyl の著作権表記の下に `Yuushi-Labs 2026`（2027 年以降は `Yuushi-Labs 2026-<年>`）が表示されます。
 
 サイドバーのナビゲーションには、ユーザー向け **「サーバー作成」**（アカウント領域、アイコン `server`）と、管理者向け **「セルフサービス」**（管理者領域、アイコン `server-cog`）が追加されます。
 
@@ -247,6 +292,9 @@ npm run pack
 - **サーバー作成の権限**
   - サーバーは常にログイン中のユーザー自身を所有者として作成します（所有者を任意指定する入力はありません）
   - プランは公開中（`enabled = true`）のものだけ選択可能
+- **アップデート API も root 管理者専用**
+  - `/updates/*` は `RequireSessionAuthentication` と admin API の root 管理者ミドルウェアに載り、コントローラでも `root_admin` を再確認します（403）
+  - ダウンロード・検証・インストールの安全設計は上記「アップデートの安全設計」を参照
 - **秘密情報**: この拡張は API キーやパスワードなどの秘密情報を保存しません。画面にも秘密情報を表示しません。
 
 > 注意: 本拡張は Panel と同一プロセス内で動く信頼された PHP 拡張です。Panel 本体の権限モデル（root 管理者はすべての操作が可能）を前提としています。
@@ -279,6 +327,10 @@ npm run pack
 | DELETE | `/users/{user:uuid}/limits` | 個別上限のリセット |
 | GET | `/nodes` | Node 一覧（`uuid` 付き、空きメモリ・空きディスク・空きポート数付き） |
 | PUT | `/nodes/{node:uuid}` | 自動選択の対象 ON/OFF `{ "enabled": true }` |
+| GET | `/updates/status` | 保存済みの更新状態（現在/最新バージョン・更新有無・自動アップデート設定・最終確認日時・エラー。ネットワークアクセスなし） |
+| POST | `/updates/check` | GitHub Releases の最新バージョンを確認 |
+| POST | `/updates/apply` | 最新リリースをダウンロード・SHA-256 検証のうえ置き換え（新しくなければ `updated: false`） |
+| PATCH | `/updates/auto` | 自動アップデート設定 `{ "auto_update": true \| false }`（既定 `false`） |
 
 > パスの `{plan:id}` はこの拡張のプラン ID（整数）、`{user:uuid}` / `{node:uuid}` は Panel のユーザー・Node の UUID です。Panel v2 のモデルはルートキーに `uuid` を使う（`#[RouteKey('uuid')]`）ため、ルートパラメータのバインド先を明示しています。
 >
@@ -291,18 +343,19 @@ npm run pack
 ```
 extension.json                 SDK マニフェスト（画面・プロバイダー・PSR-4）
 composer.json                  PSR-4 マップと autoloader-suffix
-database/migrations/           self_serve_* テーブル 5 件
+database/migrations/           self_serve_* テーブル 5 件 + 更新状態カラム追加 1 件
 routes/client.php              ユーザー向け API
 routes/admin.php               管理者向け API
 src/SelfServeServiceProvider.php
 src/Models/                    SelfServePlan / SelfServeSetting / SelfServeUserLimit / SelfServeNode / SelfServeServer
-src/Services/                  UsageCalculator / LimitResolver / NodeSelector / ServerProvisioner / ServerRemover
-src/Support/                   Payloads / Names
+src/Services/                  UsageCalculator / LimitResolver / NodeSelector / ServerProvisioner / ServerRemover / UpdateManager
+src/Support/                   Payloads / Names / SemVer
 src/Exceptions/                SelfServeException
 src/Http/Controllers/Client/   Overview / PlacementPreview / CreateServer / DeleteServer
-src/Http/Controllers/Admin/    Egg / Plan / Settings / UserLimit / Node
+src/Http/Controllers/Admin/    Egg / Plan / Settings / UserLimit / Node / Update
 src/client/                    React + @pterodactyl/sdk 標準 UI の画面（ユーザー向け・管理者向け）
-src/client/components/         CreateServerForm（画面とダッシュボードで共通の作成フォーム）/ DashboardSelfServe（dashboard.before スロットのバー）/ 使用枠メーター / 管理タブ
+src/client/lib/                dashboard / footer（Yuushi-Labs フッター表記の3拡張連携）/ update / format / limits / validation / serverStatus
+src/client/components/         CreateServerForm（画面とダッシュボードで共通の作成フォーム）/ DashboardSelfServe（dashboard.before スロットのバー）/ 使用枠メーター / 管理タブ（admin/ に PlansTab / UsersTab / NodesTab / UpdatesTab）
 scripts/pack-pteroext.mjs      PHP なしで .pteroext を作るパッカー
 test/                          node:test によるユニットテスト
 .github/workflows/release.yml  タグ push でビルド・テスト・Release 作成
@@ -316,7 +369,13 @@ test/                          node:test によるユニットテスト
 - プランを削除すると、そのプランで作成済みのサーバーは残りますが、一覧上のプラン名は「削除済み」と表示されます（`self_serve_servers.plan_id` は `NULL` になります）。
 - ユーザー一覧 API は最大 200 件まで返します。それ以上は検索で絞り込んでください。
 - 拡張のアンインストール後も `self_serve_*` テーブルは残ります（上記「アンインストール」を参照）。
+- アップデート確認は GitHub API（未認証）を利用するため、同じ IP からの利用回数が GitHub のレート制限（通常 60 回/時）を超えると失敗します。その場合は時間をおいて再度お試しください（定期チェックは 1 日 1 回です）。
 
 ## ライセンス
 
-[MIT](LICENSE)
+[LICENSE](LICENSE) の **Yuushi-Labs 非商用ライセンス**（英語正文＋日本語参考訳）が適用されます。
+
+- **許可**: 個人・非商用目的での利用、閲覧、学習、改変（著作権表示・作者名 `yuushi-labs`・本ライセンス文の維持と、改変した旨の明示が条件）
+- **禁止**: 商用利用（営利目的の利用・収益化・有料サービスやホスティングへの組み込みを含む）、売買・取引・有償での譲渡／再配布、自作発言（著作権表示・作者名の削除／改変、自作と偽る行為）
+- **無保証・免責**（AS IS）
+- `Copyright (c) 2026 yuushi-labs`

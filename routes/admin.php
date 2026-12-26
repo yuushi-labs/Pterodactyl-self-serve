@@ -8,6 +8,7 @@ use YuushiLabs\SelfServe\Http\Controllers\Admin\EggController;
 use YuushiLabs\SelfServe\Http\Controllers\Admin\NodeController;
 use YuushiLabs\SelfServe\Http\Controllers\Admin\PlanController;
 use YuushiLabs\SelfServe\Http\Controllers\Admin\SettingsController;
+use YuushiLabs\SelfServe\Http\Controllers\Admin\UpdateController;
 use YuushiLabs\SelfServe\Http\Controllers\Admin\UserLimitController;
 
 /*
@@ -28,7 +29,8 @@ use YuushiLabs\SelfServe\Http\Controllers\Admin\UserLimitController;
 |
 | Paths under /api/admin/extensions/<id>/ that the panel reserves for itself:
 |   /settings (GET, PATCH), /icon (GET), /enable (POST), /disable (POST) and /forms.
-| The global default limit therefore lives at /default-limits.
+| The global default limit therefore lives at /default-limits, and the update
+| endpoints live under /updates.
 |
 */
 
@@ -50,4 +52,9 @@ Route::middleware(RequireSessionAuthentication::class)->group(function (): void 
 
     Route::get('/nodes', [NodeController::class, 'index'])->name('nodes.index');
     Route::put('/nodes/{node:uuid}', [NodeController::class, 'update'])->name('nodes.update');
+
+    Route::get('/updates/status', [UpdateController::class, 'status'])->name('updates.status');
+    Route::post('/updates/check', [UpdateController::class, 'check'])->name('updates.check');
+    Route::post('/updates/apply', [UpdateController::class, 'apply'])->name('updates.apply');
+    Route::patch('/updates/auto', [UpdateController::class, 'autoUpdate'])->name('updates.auto');
 });

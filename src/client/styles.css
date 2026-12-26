@@ -158,3 +158,29 @@
     font-size: 0.9rem;
     font-weight: 600;
 }
+
+.ss-banner {
+    margin-bottom: 16px;
+}
+
+.ss-update-notes {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--muted-foreground, inherit);
+}
+
+/*
+ * Cross-extension footer line inserted below the panel copyright
+ * (see lib/footer.ts). Muted, small and centred like the panel footer.
+ */
+.yuushi-labs-footer {
+    margin: 4px 0 0;
+    text-align: center;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    color: var(--muted-foreground, inherit);
+}
