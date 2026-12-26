@@ -12,11 +12,11 @@ import {
     Select,
     toast,
 } from '@pterodactyl/sdk';
-import { createSelfServeServer, fetchPlacementPreview } from '../api';
-import { formatMegabytes, formatSpecs } from '../lib/format';
+import { createSelfServeServer } from '../api';
+import { formatSpecs } from '../lib/format';
 import { canCreateWithPlan } from '../lib/limits';
 import { normalizeName, validateServerName } from '../lib/validation';
-import type { ClientOverview, OwnedServer, PlacementPreview } from '../types';
+import type { ClientOverview, OwnedServer } from '../types';
 
 export interface CreateServerFormProps {
     overview: ClientOverview;
@@ -29,18 +29,15 @@ export interface CreateServerFormProps {
 }
 
 /**
- * The self-serve creation form: server name, public plan, placement preview and
- * submit. Shared by the account screen and the dashboard dialog.
+ * The self-serve creation form: server name, public plan and submit. The node
+ * and allocation are selected automatically on the server when the form is
+ * submitted. Shared by the account screen and the dashboard dialog.
  */
 export function CreateServerForm({ overview, onCreated, onBusyChange, autoFocusName = false }: CreateServerFormProps) {
     const [name, setName] = useState('');
     const [planId, setPlanId] = useState<number | null>(() => (overview.plans.length === 1 ? overview.plans[0].id : null));
     const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
-
-    const [preview, setPreview] = useState<PlacementPreview | null>(null);
-    const [previewLoading, setPreviewLoading] = useState(false);
-    const [previewError, setPreviewError] = useState<string | null>(null);
 
     // Keep the selection valid when plans change (e.g. after a reload).
     useEffect(() => {
@@ -56,39 +53,6 @@ export function CreateServerForm({ overview, onCreated, onBusyChange, autoFocusN
         () => overview.plans.find((plan) => plan.id === planId) ?? null,
         [overview.plans, planId],
     );
-
-    useEffect(() => {
-        if (planId === null) {
-            setPreview(null);
-            setPreviewError(null);
-            setPreviewLoading(false);
-            return;
-        }
-
-        const controller = new AbortController();
-        setPreview(null);
-        setPreviewError(null);
-        setPreviewLoading(true);
-        fetchPlacementPreview(planId, controller.signal)
-            .then((result) => {
-                if (!controller.signal.aborted) {
-                    setPreview(result);
-                }
-            })
-            .catch((cause: unknown) => {
-                if (!controller.signal.aborted) {
-                    setPreviewError(httpErrorToHuman(cause));
-                }
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) {
-                    setPreviewLoading(false);
-                }
-            });
-
-        return () => controller.abort();
-        // Reloading the overview re-checks the placement, since free capacity changed.
-    }, [planId, overview]);
 
     const limitCheck = useMemo(() => {
         if (!selectedPlan) {
@@ -136,11 +100,7 @@ export function CreateServerForm({ overview, onCreated, onBusyChange, autoFocusN
         );
     }
 
-    const submitDisabled =
-        submitting ||
-        previewLoading ||
-        (limitCheck !== null && !limitCheck.allowed) ||
-        (preview !== null && !preview.available);
+    const submitDisabled = submitting || (limitCheck !== null && !limitCheck.allowed);
 
     return (
         <form className="ss-stack" onSubmit={handleCreate} noValidate>
@@ -187,26 +147,6 @@ export function CreateServerForm({ overview, onCreated, onBusyChange, autoFocusN
                     {selectedPlan.description && <p className="ss-muted ss-small ss-pre">{selectedPlan.description}</p>}
                 </div>
             )}
-
-            <div aria-live="polite" className="ss-stack-sm">
-                {planId !== null && previewLoading && <p className="ss-muted ss-small">配置先を確認中…</p>}
-                {planId !== null && !previewLoading && previewError && (
-                    <Alert type="warning" title="配置先を取得できませんでした">
-                        {previewError}
-                    </Alert>
-                )}
-                {planId !== null && !previewLoading && preview && preview.available && preview.node && (
-                    <Alert type="info" title="配置先のプレビュー">
-                        配置先は <strong>{preview.node.name}</strong> になる予定です（割当後の空きメモリ{' '}
-                        {formatMegabytes(preview.node.free_memory_after)}・空きポート {preview.node.free_ports}）。
-                    </Alert>
-                )}
-                {planId !== null && !previewLoading && preview && !preview.available && (
-                    <Alert type="warning" title="空きがありません">
-                        {preview.message ?? 'このプランを配置できるノードがありません。'}
-                    </Alert>
-                )}
-            </div>
 
             {limitCheck && !limitCheck.allowed && (
                 <Alert type="warning" title="上限に達しているため作成できません">

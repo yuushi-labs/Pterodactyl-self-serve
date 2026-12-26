@@ -61,6 +61,7 @@ test('five migrations create the documented tables', () => {
     assert.match(sql, /foreign\('plan_id'\)->references\('id'\)->on\('self_serve_plans'\)->nullOnDelete\(\)/);
 });
 
+// The /preview route stays available for backward compatibility; v1.1.3 removed its UI.
 test('client routes expose overview, preview, create and delete', () => {
     const routes = read('routes/client.php');
     for (const fragment of [
@@ -319,10 +320,39 @@ test('dashboard bar is mounted on the dashboard.before slot and reuses the share
 
     const screen = read('src/client/screens/SelfServeScreen.tsx');
     assert.ok(screen.includes("from '../components/CreateServerForm'"), 'the account screen must use the shared form');
-    assert.ok(!screen.includes('fetchPlacementPreview'), 'placement preview logic lives in CreateServerForm');
+    assert.ok(!screen.includes('fetchPlacementPreview'), 'the account screen must not call the placement preview API');
 
     const form = read('src/client/components/CreateServerForm.tsx');
-    for (const fragment of ['validateServerName', 'fetchPlacementPreview', 'createSelfServeServer', '作成する']) {
+    for (const fragment of ['validateServerName', 'createSelfServeServer', '作成する']) {
+        assert.ok(form.includes(fragment), `CreateServerForm must contain ${fragment}`);
+    }
+});
+
+test('CreateServerForm renders no placement preview and never calls /preview', () => {
+    const form = read('src/client/components/CreateServerForm.tsx');
+    // The placement preview box, its loading state and its warnings are gone (v1.1.3).
+    for (const forbidden of [
+        'fetchPlacementPreview',
+        'PlacementPreview',
+        '/preview',
+        'preview',
+        '配置先',
+        '空きがありません',
+        'formatMegabytes',
+    ]) {
+        assert.ok(!form.toLowerCase().includes(forbidden.toLowerCase()), `CreateServerForm must not contain ${forbidden}`);
+    }
+
+    // The simple form (name -> plan -> create) stays, and a failed creation (e.g. no free node) still shows the error.
+    for (const fragment of [
+        'サーバー名',
+        'プラン',
+        'validateServerName',
+        'createSelfServeServer',
+        'httpErrorToHuman',
+        'サーバーを作成できませんでした',
+        '作成する',
+    ]) {
         assert.ok(form.includes(fragment), `CreateServerForm must contain ${fragment}`);
     }
 });
