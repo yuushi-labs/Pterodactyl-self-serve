@@ -281,3 +281,45 @@ test('README covers install, update, uninstall and build instructions', () => {
         assert.ok(readme.includes(keyword), `README.md must mention ${keyword}`);
     }
 });
+
+test('extension.json and package.json versions stay in sync with the README', () => {
+    const manifest = JSON.parse(read('extension.json'));
+    const pkg = JSON.parse(read('package.json'));
+    assert.equal(manifest.version, pkg.version);
+    assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+    assert.ok(read('README.md').includes(`v${manifest.version}`), 'README.md must document the current version');
+});
+
+test('dashboard bar is mounted on the dashboard.before slot and reuses the shared creation form', () => {
+    // The dashboard.serverList view renders dashboard.before in the classic theme and in
+    // the SDK catalogue (views.json); slots.register keeps it theme-safe without views.override.
+    const entry = read('src/client/index.tsx');
+    assert.match(entry, /slots\.register\('dashboard\.before'/);
+    assert.ok(!entry.includes('views.override'), 'dashboard UI must use slots.register, not views.override');
+    assert.ok(!entry.includes('server.console'), 'the dashboard bar must not hook a server console slot');
+
+    const bar = read('src/client/components/DashboardSelfServe.tsx');
+    assert.ok(bar.includes("from './CreateServerForm'"), 'the dashboard dialog must reuse CreateServerForm');
+    assert.ok(bar.includes('compact'), 'the slot component must honour SlotPlacement.compact');
+    assert.ok(
+        bar.includes("destination={{ extension: 'self-serve', screen: 'self-serve' }}"),
+        'link to the account self-serve screen (list, delete, usage)',
+    );
+    assert.ok(
+        bar.includes("destination={{ extension: 'self-serve', screen: 'admin-self-serve' }}"),
+        'link to the admin self-serve screen',
+    );
+    assert.ok(bar.includes('queryClient.invalidateQueries'), 'creating must refresh the dashboard server list');
+    assert.ok(bar.includes('isClientServersQueryKey'), 'invalidation must target the clientListClientServers query');
+    assert.match(read('src/client/lib/dashboard.ts'), /clientListClientServers/);
+    assert.ok(bar.includes('navigate({ to: \'/server/$id\', params: { id: created.uuid } })'), 'link to the new server');
+
+    const screen = read('src/client/screens/SelfServeScreen.tsx');
+    assert.ok(screen.includes("from '../components/CreateServerForm'"), 'the account screen must use the shared form');
+    assert.ok(!screen.includes('fetchPlacementPreview'), 'placement preview logic lives in CreateServerForm');
+
+    const form = read('src/client/components/CreateServerForm.tsx');
+    for (const fragment of ['validateServerName', 'fetchPlacementPreview', 'createSelfServeServer', '作成する']) {
+        assert.ok(form.includes(fragment), `CreateServerForm must contain ${fragment}`);
+    }
+});

@@ -12,6 +12,14 @@ Panel 本体のファイルは変更せず、公式の Extension SDK（`@pteroda
 - PHP: `^8.3`
 - Node.js: `>=22.12`（ビルド・テスト用）
 
+## v1.0.2 の変更点
+
+- **ダッシュボード（サーバー一覧ページ）からセルフサーバー作成** ができるようになりました。サーバー一覧の上に「セルフサービス」バー（現在の台数表示 `1 / 2 台` ＋ **＋ サーバーを作成** ボタン ＋ 一覧・削除・使用枠／管理画面へのリンク）を表示し、ボタンから開くダイアログでサーバー名・プラン選択・配置先プレビュー・作成をそのまま実行できます。
+  - 作成するとダッシュボードのサーバー一覧を使用枠とともに自動更新し、新規サーバーをすぐ開ける **サーバーを開く** ボタンを表示します。
+  - 公開中のプランが 0 件のとき、および使用枠を読み込めないときはバーを表示しません。台数上限に達しているときは台数と「上限に達しています」を表示し、作成ボタンを無効化します。
+  - バーは Panel v2 SDK の `dashboard.before` スロットに登録しており（`views.override` は使いません）、テーマが `compact` で配置する場合は小さいボタン表示に切り替わります。
+- サーバー作成フォーム（名前・プラン選択・配置先プレビュー・作成実行）を共通コンポーネントに抽出し、`/account/self-serve` 画面とダッシュボードのダイアログで同じフォームを使います。既存の画面・API（台数上限のみ・`{node:uuid}`・`/default-limits`）は変更ありません。
+
 ## v1.0.1 の変更点
 
 - ユーザーの上限を **サーバー台数（最大サーバー台数）のみ** に簡素化しました。メモリ・ディスク・CPU のユーザー上限判定と表示を廃止しています（プランのスペックと Node 自動選択は従来どおりです）。
@@ -21,8 +29,13 @@ Panel 本体のファイルは変更せず、公式の Extension SDK（`@pteroda
 
 ## 主な機能
 
-### ユーザー向け（アカウント → サーバー作成）
+### ユーザー向け（ダッシュボード／アカウント → サーバー作成）
 
+- **ダッシュボードのバー（サーバー一覧の上）**: サーバー台数（例: `1 / 2 台`）と **＋ サーバーを作成** ボタンを表示
+  - ボタンを押すとダイアログで作成フォーム（名前・プラン選択・配置先プレビュー・作成実行）が開く
+  - 作成後はサーバー一覧と台数を自動で更新し、新しいサーバーをすぐ開ける「サーバーを開く」ボタンを表示
+  - 公開中のプランが 0 件のときはバーを表示しない。台数上限に達しているときは作成ボタンを無効化
+  - 「一覧・削除・使用枠」で `/account/self-serve` へ、root 管理者には「管理画面」リンクも表示
 - **使用枠の表示**: サーバー台数の使用量と上限（例: `1 / 2 台`）をゲージで表示
 - **サーバー作成**: サーバー名を入力し、公開中のプランを選択
   - 選択したプランのスペックと説明を表示
@@ -165,7 +178,7 @@ npm run check
 # = npm run test && npm run typecheck && npm run build
 ```
 
-- `npm test` — Node.js のテストランナーで、書式・入力検証・上限計算・状態バッジ・マニフェスト/ルート/マイグレーション構成を検証
+- `npm test` — Node.js のテストランナーで、書式・入力検証・上限計算・状態バッジ・ダッシュボードバーの状態判定・マニフェスト/ルート/マイグレーション構成を検証
 - `npm run typecheck` — TypeScript の型チェック
 - `npm run build` — `@pterodactyl/sdk/vite` プリセットで `dist/client.js` と遅延読み込みチャンクを生成
 
@@ -185,7 +198,7 @@ PHP を使わずに Node.js だけで作る場合は、同梱のパッカーを�
 ```sh
 npm run build
 npm run pack
-# 出力: release/self-serve.pteroext と release/self-serve-v1.0.1.pteroext
+# 出力: release/self-serve.pteroext と release/self-serve-v1.0.2.pteroext
 ```
 
 パッカーは `extension.json`・`composer.json`・`routes/`・`database/`・`dist/`・`src/`（`autoload.psr-4` のディレクトリ）を収録し、`node_modules`・テスト・`.map` ファイル・隠しファイルは除外します。
@@ -205,6 +218,7 @@ npm run pack
 
 | 画面 | URL | 内容 |
 |---|---|---|
+| ダッシュボード（サーバー一覧） | `/` | サーバー一覧の上に「セルフサービス」バー（台数表示・＋ サーバーを作成・一覧/管理リンク）。ダイアログでサーバー作成フォームを開く |
 | サーバー作成（ユーザー） | `/account/self-serve` | サーバー台数の使用枠ゲージ、サーバー作成フォーム（名前・プラン選択・配置先プレビュー）、作成したサーバー一覧、削除確認ダイアログ |
 | セルフサービス設定（管理者） | `/panel/self-serve` | タブ: プラン設定 / ユーザー枠 / Node 自動選択 |
 | プラン設定タブ | 同上 | プラン一覧、プラン追加・編集ダイアログ（Egg 選択で環境変数初期値の入力欄が展開） |
@@ -288,6 +302,7 @@ src/Exceptions/                SelfServeException
 src/Http/Controllers/Client/   Overview / PlacementPreview / CreateServer / DeleteServer
 src/Http/Controllers/Admin/    Egg / Plan / Settings / UserLimit / Node
 src/client/                    React + @pterodactyl/sdk 標準 UI の画面（ユーザー向け・管理者向け）
+src/client/components/         CreateServerForm（画面とダッシュボードで共通の作成フォーム）/ DashboardSelfServe（dashboard.before スロットのバー）/ 使用枠メーター / 管理タブ
 scripts/pack-pteroext.mjs      PHP なしで .pteroext を作るパッカー
 test/                          node:test によるユニットテスト
 .github/workflows/release.yml  タグ push でビルド・テスト・Release 作成

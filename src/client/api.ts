@@ -7,6 +7,7 @@ import type {
     ClientOverview,
     EggInfo,
     LimitOverride,
+    OwnedServer,
     PlacementPreview,
     PlanInput,
 } from './types';
@@ -31,8 +32,8 @@ export async function fetchPlacementPreview(planId: number, signal?: AbortSignal
     return response.data;
 }
 
-export async function createSelfServeServer(input: { name: string; plan_id: number }): Promise<{ server: unknown }> {
-    const response = await http.post<{ server: unknown }>(`${CLIENT_BASE}/servers`, input);
+export async function createSelfServeServer(input: { name: string; plan_id: number }): Promise<{ server: OwnedServer | null }> {
+    const response = await http.post<{ server: OwnedServer | null }>(`${CLIENT_BASE}/servers`, input);
     return response.data;
 }
 
